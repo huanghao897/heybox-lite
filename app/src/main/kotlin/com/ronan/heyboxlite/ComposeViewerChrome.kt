@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +30,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,7 +71,7 @@ internal fun ComposeViewerChrome(
                     .padding(top = shortSide * .07f).widthIn(max = shortSide * .48f))
             }
             if (showOriginal) {
-                ViewerOriginal(target, maxWidth - side * 2 - target - 4.dp, loading, onOriginal,
+                ViewerRoundOriginal(target, loading, onOriginal,
                     Modifier.align(Alignment.CenterEnd).padding(end = side))
             }
         } else {
@@ -112,6 +115,25 @@ private fun ViewerIcon(icon: Int, name: String, target: Dp, round: Boolean,
         action, label = name) {
         Icon(painterResource(icon), name,
             Modifier.size((if (round) WatchIcon.LARGE else WatchIcon.XLARGE).dp), tint = Color.White)
+    }
+}
+
+@Composable
+private fun ViewerRoundOriginal(target: Dp, loading: Boolean, action: () -> Unit, modifier: Modifier) {
+    ViewerAction(modifier.size(target).testTag("viewer-original")
+        .semantics { contentDescription = "查看原图" }, Modifier.size(target - 8.dp),
+        action, enabled = !loading, opacity = .54f) {
+        if (loading) {
+            CircularProgressIndicator(Modifier.size(WatchIcon.SMALL.dp), color = Color.White,
+                strokeWidth = 1.5.dp, trackColor = Color.Transparent)
+        } else {
+            val labelSize = watchSp(WatchType.BODY)
+            val fontSize = with(LocalDensity.current) {
+                labelSize.toDp().coerceAtMost(WatchIcon.LARGE.dp).toSp()
+            }
+            Text("原", color = Color.White, fontSize = fontSize, lineHeight = fontSize,
+                fontWeight = FontWeight.Medium, letterSpacing = 0.sp, maxLines = 1)
+        }
     }
 }
 

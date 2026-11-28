@@ -56,7 +56,9 @@ class ImageViewerRoundOriginalTest {
             assertTrue(requests.images.none { it.original })
             requests.images.last().complete(viewerBitmap(400, 400))
         }
-        compose.onNodeWithTag("viewer-original").performClick()
+        val originalButton = compose.onNodeWithContentDescription("查看原图").assertIsDisplayed()
+        tapCorner(originalButton)
+        originalButton.assertIsNotEnabled()
         compose.runOnIdle { assertTrue(requests.images.last().original) }
         compose.onNodeWithContentDescription("下载图片").performClick()
         compose.runOnIdle { assertEquals("https://viewer.invalid/one.jpg", saved) }
@@ -137,7 +139,11 @@ class ImageViewerRoundOriginalTest {
         }
         assertInCircle("下载图片")
         assertInCircle("关闭图片")
-        assertInCircle("查看原图", bounds(compose.onNodeWithTag("viewer-original").assertIsDisplayed()))
+        compose.onNodeWithText("原").assertIsDisplayed()
+        val original = bounds(compose.onNodeWithTag("viewer-original").assertIsDisplayed())
+        assertInCircle("查看原图", original)
+        assertEquals(bounds(compose.onNodeWithContentDescription("关闭图片")).width, original.width, 0.5f)
+        assertEquals(original.width, original.height, 0.5f)
         compose.runOnIdle { captureMembershipUi(compose.activity, "compose-viewer-round227") }
     }
 
