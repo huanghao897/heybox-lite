@@ -142,6 +142,7 @@ final class OfficialRequestParams {
         putCommentId(body, "reply_id", replyId);
         body.put("imgs", "");
         body.put("is_cy", "0");
+        body.put("recommend_state", "0");
         return body;
     }
 

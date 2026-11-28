@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class, instrumentedPackages = "com.ronan.heyboxlite",
@@ -106,6 +107,31 @@ public class WriteActionSessionTest {
         assertEquals(0, errors.get());
     }
 
+    @Test public void commentReplySendsRecommendationStateInTheForm() {
+        actions.createComment("post", "detail", "fixture-auth", "reply", "root", "parent", callback);
+
+        assertEquals(1, requests.pending.size());
+        assertEquals(EndpointProvider.createComment(), requests.path);
+        assertEquals("detail", requests.query.get("h_src"));
+        assertEquals("fixture-auth", requests.query.get("auth_code"));
+        assertFalse(requests.query.containsKey("recommend_state"));
+        assertEquals("post", requests.body.get("link_id"));
+        assertEquals("reply", requests.body.get("text"));
+        assertEquals("root", requests.body.get("root_id"));
+        assertEquals("parent", requests.body.get("reply_id"));
+        assertEquals("0", requests.body.get("recommend_state"));
+    }
+
+    @Test public void missingCommentParameterIsReportedWithoutRetrying() {
+        actions.createComment("post", "detail", null, "comment", null, null, callback);
+        requests.pending.get(0).onError("\u7f3a\u5c11\u53c2\u6570");
+
+        assertEquals(1, requests.pending.size());
+        assertEquals(0, tokens.pending.size());
+        assertEquals(0, successes.get());
+        assertEquals(1, errors.get());
+    }
+
     private void startTokenRefresh() {
         actions.like("post", "", true, callback);
         assertEquals(1, requests.pending.size());
@@ -122,9 +148,15 @@ public class WriteActionSessionTest {
     @Implements(value = ApiClient.class, isInAndroidSdk = false)
     public static final class Requests {
         final List<ApiClient.Callback> pending = new ArrayList<>();
+        String path;
+        Map<String, String> query;
+        Map<String, String> body;
 
         @Implementation protected void postForm(String path, Map<String, String> query,
                                                Map<String, String> body, ApiClient.Callback callback) {
+            this.path = path;
+            this.query = query;
+            this.body = body;
             pending.add(callback);
         }
     }

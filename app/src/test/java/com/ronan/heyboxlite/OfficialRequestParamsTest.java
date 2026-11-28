@@ -92,12 +92,12 @@ public class OfficialRequestParamsTest {
     }
 
     @Test
-    public void topLevelCommentOmitsReplyIdentifiersAndRecommendationState() {
+    public void topLevelCommentIncludesRecommendationStateWithoutReplyIdentifiers() {
         Map<String, String> body = OfficialRequestParams.createComment("42", "text", null, null);
 
         assertFalse(body.containsKey("root_id"));
         assertFalse(body.containsKey("reply_id"));
-        assertFalse(body.containsKey("recommend_state"));
+        assertEquals("0", body.get("recommend_state"));
     }
 
     @Test
