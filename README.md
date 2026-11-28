@@ -1,137 +1,122 @@
 # heybox Lite
 
-**为 Android 手表和小屏设备打造的小黑盒（HeyBox）社区第三方客户端。**
+面向方屏与圆屏 Android 手表的小黑盒（HeyBox）社区第三方客户端。
 
-heybox Lite 不追求把手机端小黑盒完整搬到手表上，而是把「刷社区、看帖子、看图、看评论、做常用互动」这些真正高频的事，重新裁剪进腕上的尺寸里：少一点装饰，多一点可读内容；能滑动解决的地方，就少塞按钮。项目最早参考了 [HeyWear](https://github.com/m16a4666/HeyWear) 的方向，之后围绕方屏、圆屏和低性能手表做了大量自己的取舍。
+heybox Lite 围绕腕上小屏与低内存设备的高频场景设计，聚焦社区信息流、搜索、图文阅读、评论互动与云端签到，以紧凑布局和手势导航承载完整阅读体验。项目早期参考了 [HeyWear](https://github.com/m16a4666/HeyWear) 的方向，现由 Kotlin + Jetpack Compose 承载主界面，Java 负责网络、缓存、媒体与旧 ROM 兼容层。
 
-- **当前版本**：`2.18`（versionCode `221`）
-- **形态**：单个 Activity 承载的 Compose 主界面，Java 负责业务、网络、缓存和设备兼容层
-- **兼容**：迁移分支 `minSdk 21`，实际体验以 Android 7.0+ 为准；原生 View 分支保留为回退基线
-- **面向设备**：方屏 / 圆屏手表优先，同时兼顾旧安卓与低内存机型
+- **当前版本**：`2.20`（`versionCode 223`），预编译安装包见 [Releases](https://github.com/huanghao897/heybox-lite/releases)
+- **技术栈**：Kotlin + Jetpack Compose（Material 3，BOM `2024.12.01`）主界面，Java 业务与兼容层
+- **系统支持**：`minSdk 21` / `targetSdk 35` / `compileSdk 36`，JDK 17，优先适配 Android 7.0+ 方屏与圆屏手表
+- **分支说明**：主界面迁移在 `feature/compose-migration` 分支推进，原生 View 版本保留于 `feature/ui-v2-native-view`
 
-> 详细的架构、模块、接口与排查说明见 [`docs/PROJECT_DOCUMENTATION.md`](docs/PROJECT_DOCUMENTATION.md)。
-
----
+更多工程说明见 [工程文档](docs/PROJECT_DOCUMENTATION.md)、[代码边界规范](ARCHITECTURE.md) 与 [更新日志](CHANGELOG.md)。
 
 ## 功能
 
-**浏览**
-- 社区信息流（双卡片列表 + 底部悬浮胶囊导航），下拉/点击刷新，自动分页加载
-- 帖子详情：正文富文本、标题层级、引用块、图片、图片下方图注、作者信息、发布时间与归属地
-- 图片查看器：缓存预览秒开、双指/双击分级缩放、点击空白退出、可选查看原图
-- **GIF 动图播放**（详情页；低配设备自动降级为静态图）
-- **图片离线缓存**：浏览过的图片缓存到本地，重复查看秒开、离线可看、省流量，可自动清理
-- 官方表情渲染（正文与评论），失败字段兜底
-- 一级 / 二级评论，二级评论采用与官方一致的流式排版
+### 浏览与阅读
+- **社区信息流**：双卡片列表搭配底部悬浮胶囊导航，支持下拉刷新、再次点击首页胶囊回顶刷新与自动分页加载
+- **帖子详情**：解析并渲染富文本正文、标题层级、引用块、图片与图注、作者身份与发布归属地；支持正文与评论蓝链展示，以及帖子蓝链和 `@用户` 的应用内跳转
+- **图片查看器**：支持缓存预览秒开、多图切换、双指/双击分级缩放、上下拖动退出、长图按可见区域分块加载与原图查看
+- **省流模式**：帖子与评论图片、视频及游戏封面以占位框展示，点击按需加载；头像与官方表情正常显示
+- **GIF 与离线缓存**：详情页支持 GIF 动图播放（低配设备自动显示静态图）；本地离线缓存已浏览图片，支持重复查看秒开、离线阅读及分项缓存清理
+- **评论与阅读中心**：支持正文与评论官方表情渲染、一级评论及流式二级评论排版，内置阅读中心与阅读统计
 
-**搜索**
-- 顶部搜索入口，搜索历史
-- 基于 `offset` 的真实分页，可持续翻页加载更多
-- 从帖子返回时保留搜索结果与滚动位置
+### 搜索
+- 顶部搜索入口与本地搜索历史
+- 基于 `offset` 的连续分页加载，翻页失败保留当前结果与滚动位置
+- 从帖子详情返回时保留搜索结果与滚动位置
 
-**账号与互动**
-- 二维码扫码登录，游客态可浏览
-- 点赞、收藏、关注、评论、评论点赞（依赖小黑盒当前风控，可能偶发失败）
-- 我的收藏、浏览历史、个人动态空间
-- 云端小黑盒自动签到：配对、手机号登录、计划设置、最近日志和手动执行
+### 账号与互动
+- 支持游客浏览与二维码扫码登录
+- 支持点赞、收藏、关注、发评论与评论点赞
+- 支持查看我的收藏、稍后再看、浏览历史与个人动态空间
+- 内置云端签到入口，支持服务配对、区分服务账号与小黑盒账号的登录/注册指引、计划设置、日志查看与手动执行
 
-**动效系统（2.0.4）**
-- 三挡动画等级：**完整 / 精简 / 关闭**，首次启动按设备内存自动选挡，用户可随时手动切换
-- 真实双 View 页面转场、列表首屏交错入场、按压与弹窗反馈
-- 全部只操作 GPU 友好属性，尊重系统「减弱动画」，关闭挡零动画开销
+### 动效、表冠与交互
+- 提供**完整 / 精简 / 关闭**三挡动效，首次启动按设备内存自动选挡，仅操作 GPU 友好属性并遵循系统「减弱动画」设置
+- 支持双 View 页面转场、列表首屏交错入场、详情页正文/评论横向切换与右滑返回手势
+- 支持旋转表冠滚动速度自定义（可直接输入超出滑杆上限的数值）与多机型表冠触感兼容
 
-**系统与设置**
-- 启动公告、更新检查、应用内下载更新并调用系统安装器
-- 诊断日志导出到 `Download/heyboxlite`，方便真机排查
-- 32 项本地设置：主题色、深色模式、界面/文字/正文字号、行距字距段距、边距、圆屏适配、右滑返回、记住阅读位置、双击回复、动画等级、离线缓存清理、屏蔽关键词等
+### 系统与引导
+- 内置分场景使用教程，涵盖刷新、首页回顶、评论切换、长按头像、双击回复与看图手势，适配方屏/圆屏手表与手机，并可在设置中随时重看
+- 内置启动公告、应用内版本检查与 APK 下载安装、诊断日志导出（`Download/heyboxlite`）
+- 丰富的本地设置：深色模式、主题色、界面与正文字号、行距/字距/段距、圆屏适配与边距、省流/无图模式、动图开关、表冠速度、记住阅读位置、双击回复、离线缓存管理与关键词屏蔽
 
----
+## 数据与网络
 
-## 构建
+- **登录态存储**：登录 Cookie 仅保存在本地，Android 6.0+ 使用 Android KeyStore 加密存储，低版本自动降级。
+- **在线心跳**：前台定期上报公开身份（小黑盒 ID、昵称、头像）、版本与设备信息，不包含 Cookie、token、签到凭据或浏览记录。
+- **崩溃上报**：发生异常时向 `heyboxlite.xyz` 提交脱敏且限长的堆栈、设备环境与近期运行事件，不包含 Cookie、密码或帖子正文；未成功上报的记录保存在本地并在下次启动时补传。
+- **传输策略**：默认禁用明文流量，更新、公告、诊断与签到服务均使用固定 HTTPS 域名并拒绝 HTTP 跳转。
 
-需要 **JDK 17** 与 **Android SDK**（Gradle Wrapper 已随仓库提供）。
+## 构建与测试
+
+需要 **JDK 17** 与 **Android SDK**，仓库已内置 Gradle Wrapper。
 
 ```powershell
 # 调试包
-.\gradlew.bat assembleDebug        # → app/build/outputs/apk/debug/app-debug.apk
+.\gradlew.bat assembleDebug     # 输出：app/build/outputs/apk/debug/app-debug.apk
 
-# 正式包（签名 + 校验 + 复制到 dist/）
-.\gradlew.bat assembleRelease      # → dist/heybox-Lite-<版本>.apk 与 heybox-Lite-latest.apk
+# 正式包
+.\gradlew.bat assembleRelease   # 输出：dist/heybox-Lite-<版本>.apk 与 dist/heybox-Lite-latest.apk
+
+# 单元测试（JUnit 4 + Robolectric + Compose UI Test）
+.\gradlew.bat testDebugUnitTest
 ```
 
-Release 构建会：混淆 + 资源压缩（R8）→ 校验签名证书是否为预期指纹（`verifyReleaseApkSignature`）→ 复制到稳定路径 `dist/`。签名可通过 `release-signing.properties`，或环境变量 `HEYBOX_RELEASE_STORE_FILE` / `HEYBOX_RELEASE_STORE_PASSWORD` / `HEYBOX_RELEASE_KEY_ALIAS` / `HEYBOX_RELEASE_KEY_PASSWORD` 提供。当 `applicationId` 以 `.preview` 结尾且未配置 release 签名时，会自动回退到 debug 签名，方便本地测试安装。
-
-> 不要把 keystore、签名密码、Cookie、HAR、抓包文件或诊断日志提交到仓库。构建产物 `dist/`、`*.apk`、日志、调试截图均已在 `.gitignore` 中排除。
-
----
+构建流程内建以下检查与处理：
+- `verifyTextEncoding`：编译前检查 Java、Kotlin 与资源文件的编码异常及乱码标记
+- `verifyJavaClassSize` / `verifyKotlinSourceSize`：限制新 Java 与 Kotlin 源文件不超过 500 行，并按 `config/java-size-limits.properties` 约束遗留 Java 大类体量
+- Release 构建启用 R8 代码混淆与资源压缩，经 `verifyReleaseApkSignature` 校验签名证书 SHA-256 指纹后，由 `copyReleaseApkToDist` 复制至 `dist/`
+- 签名配置可通过环境变量（`HEYBOX_RELEASE_STORE_FILE`、`HEYBOX_RELEASE_STORE_PASSWORD`、`HEYBOX_RELEASE_KEY_ALIAS`、`HEYBOX_RELEASE_KEY_PASSWORD`）或本地 `release-signing.properties` 提供；`applicationId` 以 `.preview` 结尾且未配置正式签名时自动回退至 debug 签名
 
 ## 项目结构
 
 ```text
-HeyBoxCommunity/
+heybox-lite/
 ├─ app/
-│  ├─ build.gradle              # 版本、签名、混淆、乱码检查、dist 复制、签名校验任务
+│  ├─ build.gradle                    # 版本、依赖、签名、R8、编码与体量检查任务
 │  ├─ proguard-rules.pro
 │  └─ src/main/
 │     ├─ AndroidManifest.xml
-│     ├─ java/com/ronan/heyboxlite/   # Java 业务、网络、缓存、媒体与兼容组件
+│     ├─ java/com/ronan/heyboxlite/   # Java 业务、网络、缓存、媒体与兼容层
 │     ├─ kotlin/com/ronan/heyboxlite/ # Compose 页面、主题、控制器与状态模型
-│     └─ res/                                 # 矢量图标、主题、网络安全配置
-├─ dist/                        # 构建产物（不入库）
-├─ docs/PROJECT_DOCUMENTATION.md # 工程详细文档
+│     └─ res/                         # 矢量图标、主题、网络安全配置
+├─ third_party/cnwearoverlay/         # 手表悬浮层与表冠兼容模块（:cnwearoverlay-runtime）
+├─ config/                            # 代码体量约束等工程配置
+├─ docs/                              # 工程文档与验收清单
+├─ tasks/                             # 迁移进度与任务记录
+├─ ARCHITECTURE.md                    # 模块职责与代码边界规范
+├─ CHANGELOG.md                       # 版本变更记录
 └─ README.md
 ```
 
-核心模块（详见工程文档）：
+### 核心模块
 
 | 模块 | 职责 |
 |------|------|
-| `MainActivity` / `ComposeAppHost` | Activity 生命周期、Compose 导航与回退状态协调 |
-| `ComposeFeed*` / `ComposeSearch*` / `ComposeProfile*` | 信息流、搜索、我的和个人动态页面及其控制器 |
-| `ComposeSettings*` / `ComposeCheckin*` | 设置、签到、排行榜和相关表单页面 |
-| `ComposeDetail*` / `ComposeReadingStats` | 帖子详情、评论、游戏卡片、阅读中心 |
+| `MainActivity` / `MainContentHost` / `ComposeAppHost` | Activity 生命周期、顶层装配与 Compose 路由宿主 |
+| `ComposeFeed*` / `ComposeSearch*` / `ComposeProfile*` | 信息流、搜索、我的与个人动态页面及控制器 |
+| `ComposeDetail*` / `ComposeComment*` / `DetailLoadCoordinator` | 帖子详情加载与展示、评论布局、回复草稿与点赞状态 |
+| `ComposeReading*` / `ComposeSaved*` / `ComposeWatchLater*` | 阅读中心、收藏库、稍后再看、阅读统计与排版设置 |
+| `ComposeSettings*` / `ComposeCheckin*` / `Tutorial*` | 设置、云端签到、排行榜、表单与分场景使用教程 |
+| `ComposeImageViewer*` / `LongImageTileView` | 全屏图片查看器、长图区域分块加载与缩放状态 |
+| `BottomNavigationController` / `ComposeBottomNavigation` | 底部悬浮胶囊导航挂载、绘制与回顶刷新 |
 | `QrLoginController` / `WriteActionClient` | 二维码登录轮询、写操作节流与请求编排 |
-| `SavedPostParser` | 收藏、历史等不稳定响应结构的纯 JSON 解析 |
-| `FeedCollection` / `SearchState` | 帖子响应解析、关键词过滤、去重与搜索分页状态 |
-| `FeedAdapter` / `AnnouncementListAdapter` | 信息流和公告列表渲染 |
-| `ApiClient` / `EndpointProvider` / `HeyboxSigner` | 小黑盒接口请求、路径混淆、参数签名 |
-| `SessionStore` / `LocalCache` / `ModernCookieCrypto` | 本地登录态、设置、离线缓存、Cookie 加密 |
-| `RichContent` / `EmojiRenderer` / `ImageLoader` / `GifSupport` | 正文解析、表情、图片加载与离线缓存、GIF |
-| `Motions` / `PageTransitionController` / `MotionSpec` | 动效等级与页面转场 |
-| `DetailPager` | 正文/评论横向切换与详情右滑返回手势 |
-| `UpdateChecker` / `AnnouncementChecker` / `PresenceReporter` | 更新、公告、在线心跳 |
-| `CheckinCenter*` | 云端签到连接、账号登录、任务设置和日志展示 |
-| `NativeSignBridge` / `NativeSignService` | 官方请求安全参数兼容层，独立进程运行 |
+| `FeedCollection` / `SavedPostParser` / `SearchState` | 帖子集合解析、收藏/历史结构解析、过滤去重与搜索分页状态 |
+| `ApiClient` / `EndpointProvider` / `HeyboxSigner` | 小黑盒接口请求、路径混淆与参数签名 |
+| `SessionStore` / `LocalCache` / `ModernCookieCrypto` | 本地登录态、设置项、离线缓存与 Cookie 加密 |
+| `RichContent` / `EmojiRenderer` / `ImageLoader` / `GifSupport` | 富文本解析、表情渲染、图片加载/离线缓存与 GIF 播放 |
+| `Motions` / `MotionSpec` / `PageTransitionController` / `DetailPager` | 动效系统、页面转场与详情页横滑手势 |
+| `CrownHapticProvider` / `cnwearoverlay-runtime` | 表冠滚动速度与手表触感兼容 |
+| `UpdateChecker` / `AnnouncementChecker` / `PresenceReporter` | 更新检查、公告拉取与前台在线心跳 |
+| `CheckinCenter*` | 云端签到连接、流程状态机、页面渲染与固定 HTTPS 传输边界 |
+| `NativeSignBridge` / `NativeSignService` | 官方请求安全参数兼容层（独立进程 `:native_signer`） |
 
-`feature/compose-migration` 已将主壳、底部导航、信息流、搜索、我的、设置、签到、阅读中心和帖子详情迁移到 Compose；页面状态和网络工作由独立控制器管理，避免把请求和磁盘 IO 放进组合函数。图片查看器、视频播放器、验证码 WebView 以及少数旧 ROM 兼容页仍保留 Java View 兼容层，因为它们依赖现有媒体手势、WebView 生命周期或设备特性，后续会在真机验证后逐项替换。原 `feature/ui-v2-native-view` 分支作为可回退基线保留。
-
----
-
-## 隐私与安全
-
-- 登录态仅保存在本机，Cookie 加密存储（Android 6.0+ 走系统 KeyStore，低版本降级）。
-- 在线心跳只上报公开身份（小黑盒 ID / 昵称 / 头像）与版本机型，**不携带** Cookie、pkey、token、签到凭据或浏览内容。
-- 诊断日志用于排查，可能包含接口错误和设备环境；不要公开自己的日志、Cookie、HAR 或扫码登录结果。
-- 发生异常时会自动向 heyboxlite.xyz 提交经过脱敏、限长的异常堆栈、设备环境和近期运行事件；不发送 Cookie、密码或帖子正文。失败的报告会保留在本机，下次启动补传。
-- 默认禁止明文流量；更新、公告、诊断和签到服务均使用固定 HTTPS 域名，并拒绝 HTTP 跳转。
-
-## 已知限制
-
-本项目依赖小黑盒非公开接口，部分能力不保证长期稳定：
-
-- **云端签到**：签到请求由签到服务执行，Lite 只负责配对、账号连接、任务设置和结果展示；服务不可用时不会影响浏览、评论和本地登录态。
-- 点赞 / 收藏 / 关注 / 评论等写入操作可能因账号状态、风控或接口参数变化而失败。
-- 官方表情、正文结构、图片字段会随接口调整，可能需要持续跟进。
-- 不同手表 ROM 的 Web/TLS/安装策略差异较大，2.0 线优先保证 Android 7.0+。
-
----
+主界面、全屏图片查看器、播放器控制与崩溃恢复界面已由 Jetpack Compose 承载，GIF、长图区域解码、视频 `SurfaceView` 与验证码 `WebView` 保留平台互操作层。
 
 ## 致谢
 
-- [HeyWear](https://github.com/m16a4666/HeyWear) —— 最初的手表端思路来源。
-- 小黑盒官方 App —— 界面与交互上的参考。
-- 反馈群的测试用户 —— 很多问题只在真表、弱网和特殊 ROM 上才会暴露。
-
-## 声明
-
-heybox Lite 是**非官方**项目，仅供学习、研究与个人使用，不代表小黑盒、HeyWear 或相关方的官方立场。小黑盒接口非公开稳定 API，字段、签名、风控与访问策略均可能变化。使用时请遵守相关法律法规、平台规则与服务条款，不要用于骚扰、刷量、绕过平台限制等用途。
+- [HeyWear](https://github.com/m16a4666/HeyWear) — 项目早期的手表端思路来源
+- 小黑盒官方 App — 社区界面与交互参考
+- 反馈群测试用户 — 提供了大量真机、弱网与不同手表 ROM 的实测反馈
