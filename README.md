@@ -4,7 +4,7 @@
 
 heybox Lite 围绕腕上小屏与低内存设备的高频场景设计，聚焦社区信息流、搜索、图文阅读、评论互动与云端签到，以紧凑布局和手势导航承载完整阅读体验。项目早期参考了 [HeyWear](https://github.com/m16a4666/HeyWear) 的方向，现由 Kotlin + Jetpack Compose 承载主界面，Java 负责网络、缓存、媒体与旧 ROM 兼容层。
 
-- **当前版本**：`2.20`（`versionCode 223`），预编译安装包见 [Releases](https://github.com/huanghao897/heybox-lite/releases)
+- **源码版本**：`2.21`（`versionCode 224`），已发布的安装包见 [Releases](https://github.com/huanghao897/heybox-lite/releases)
 - **技术栈**：Kotlin + Jetpack Compose（Material 3，BOM `2024.12.01`）主界面，Java 业务与兼容层
 - **系统支持**：`minSdk 21` / `targetSdk 35` / `compileSdk 36`，JDK 17，优先适配 Android 7.0+ 方屏与圆屏手表
 - **分支说明**：主界面迁移在 `feature/compose-migration` 分支推进，原生 View 版本保留于 `feature/ui-v2-native-view`
