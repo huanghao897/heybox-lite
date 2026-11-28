@@ -38,4 +38,14 @@ public class DiagnosticSanitizerTest {
 
         assertTrue(output.length <= 28 * 1024);
     }
+
+    @Test
+    public void redactsRndInUrlsAndStructuredFields() {
+        String output = DiagnosticSanitizer.redact("https://fixture.invalid/?_rnd=16:query-secret&safe=1\n"
+                + "{\"_rnd\":\"16:json-secret\"}");
+
+        assertFalse(output.contains("query-secret"));
+        assertFalse(output.contains("json-secret"));
+        assertTrue(output.contains("safe=1"));
+    }
 }

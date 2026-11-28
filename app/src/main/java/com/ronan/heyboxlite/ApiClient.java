@@ -174,8 +174,7 @@ final class ApiClient {
                          RequestProfile profile, Callback callback, long generation) {
         HttpURLConnection connection = null;
         long requestStartedAt = SystemClock.elapsedRealtime();
-        boolean taskRequest = isTaskPath(path);
-        boolean debugRequest = taskRequest || isWritePath(path);
+        boolean debugRequest = isTaskPath(path) || isWritePath(path);
         try {
             Map<String, String> params;
             String requestCookie;
@@ -188,6 +187,7 @@ final class ApiClient {
             }
             if (extra != null) params.putAll(extra);
             params.putAll(HeyboxSigner.sign(path, algorithm));
+            WebCommentRequestSigner.apply(method, path, profile, params);
             Map<String, String> signParams = nativeSignParams(method, profile, params, body);
             String nativeUrlOverride = addNativeSecurityParamsIfNeeded(
                     path, profile, params, signParams);

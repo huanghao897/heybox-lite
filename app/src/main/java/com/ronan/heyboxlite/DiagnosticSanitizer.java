@@ -15,7 +15,7 @@ final class DiagnosticSanitizer {
                     + "\\s*[:=]\\s*)[^\\r\\n]+");
     private static final Pattern SECRET_VALUE = Pattern.compile(
             "(?i)([\\\"']?(?:pkey|user_pkey|x_pkey|x_xhh_tokenid|device_token|"
-                    + "access_token|refresh_token|token|password|passwd|pwd|hkey|nonce|"
+                    + "access_token|refresh_token|token|password|passwd|pwd|hkey|nonce|_rnd|"
                     + "x_heybox_id|heybox_id|user_id|userid)[\\\"']?\\s*[:=]\\s*[\\\"']?)"
                     + "[^\\s;,}&\\]\\\"']+");
     private static final Pattern BEARER = Pattern.compile(
