@@ -2,10 +2,12 @@
 
 小黑盒手表端第三方客户端。`feature/compose-migration` 使用 Jetpack Compose 承载主界面，Java 保留业务、网络、缓存、媒体和设备兼容层，面向 Android 7.0+。当前版本 `2.20`（versionCode `223`）。原 `feature/ui-v2-native-view` 分支是可回退的原生 View 基线。
 
-## 构建
+## 构建（按需）
+
+只有用户明确要求编译 APK 时才打包。签名 Release 构建完成后必须核验原签名。交付的 APK 统一放在仓库根目录的 `dist/`。
 
 ```powershell
-.\gradlew.bat assembleDebug      # 调试包
+.\gradlew.bat assembleDebug      # 调试包，交付时放入 dist/
 .\gradlew.bat assembleRelease    # 正式包 → dist/heybox-Lite-<version>.apk
 ```
 
@@ -13,11 +15,11 @@
 
 ## 修改与提交规则
 
-- 每次更新项目或修改代码后，都必须构建签名 Release APK，确认构建和签名校验通过。
+- 默认只做与改动相关的检查；只有用户明确要求时才跑全量测试。
 - 只有用户明确要求“更新版本号”时，才允许修改 `versionCode` 或 `versionName`。
-- 构建成功后，只提交本次相关改动，并推送到当前 GitHub 分支。
+- 完成相关检查后，只提交本次相关改动，并推送到当前 GitHub 分支。
 - 默认只推送代码提交，不创建 GitHub Release，也不上传 APK 附件；只有用户明确要求发布版本时才操作 Release。
-- 如果构建失败，不得推送未验证的代码；应先修复或明确说明阻塞原因。
+- 如果检查或用户要求的构建失败，应先修复或明确说明阻塞原因，不得推送未验证的代码。
 - 只有用户明确说“先别传”或“不用上传”时，才暂停 GitHub 提交与推送。
 - 发布到应用更新服务器仍需用户明确授权，不能因为已推送 GitHub 而自动发布。
 
