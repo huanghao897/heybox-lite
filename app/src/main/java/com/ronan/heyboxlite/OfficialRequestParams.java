@@ -138,17 +138,17 @@ final class OfficialRequestParams {
         Map<String, String> body = new LinkedHashMap<>();
         body.put("link_id", linkId);
         body.put("text", text);
-        putCommentId(body, "root_id", rootId);
-        putCommentId(body, "reply_id", replyId);
+        // The web form sends both target fields even when starting a new thread.
+        body.put("root_id", commentTargetId(rootId));
+        body.put("reply_id", commentTargetId(replyId));
         body.put("imgs", "");
         body.put("is_cy", "0");
         body.put("recommend_state", "0");
         return body;
     }
 
-    private static void putCommentId(Map<String, String> values, String key, String value) {
-        if (value == null || value.isEmpty() || "-1".equals(value)) return;
-        values.put(key, value);
+    private static String commentTargetId(String value) {
+        return value == null || value.isEmpty() ? "-1" : value;
     }
 
     private static void putIfPresent(Map<String, String> values, String key, String value) {

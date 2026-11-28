@@ -107,7 +107,21 @@ public class WriteActionSessionTest {
         assertEquals(0, errors.get());
     }
 
-    @Test public void commentReplySendsRecommendationStateInTheForm() {
+    @Test public void topLevelCommentSendsNoReplyTargetsInTheForm() {
+        actions.createComment("post", "detail", null, "first line & + %\nsecond line",
+                null, null, callback);
+
+        assertEquals(1, requests.pending.size());
+        assertEquals(EndpointProvider.createComment(), requests.path);
+        assertEquals("post", requests.body.get("link_id"));
+        assertEquals("first line & + %\nsecond line", requests.body.get("text"));
+        assertEquals("-1", requests.body.get("root_id"));
+        assertEquals("-1", requests.body.get("reply_id"));
+        assertFalse(requests.query.containsKey("root_id"));
+        assertFalse(requests.query.containsKey("reply_id"));
+    }
+
+    @Test public void commentReplyKeepsReplyTargetsAndRecommendationStateInTheForm() {
         actions.createComment("post", "detail", "fixture-auth", "reply", "root", "parent", callback);
 
         assertEquals(1, requests.pending.size());

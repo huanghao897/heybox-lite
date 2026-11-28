@@ -92,12 +92,20 @@ public class OfficialRequestParamsTest {
     }
 
     @Test
-    public void topLevelCommentIncludesRecommendationStateWithoutReplyIdentifiers() {
+    public void topLevelCommentIncludesExplicitNoReplyTargets() {
         Map<String, String> body = OfficialRequestParams.createComment("42", "text", null, null);
 
-        assertFalse(body.containsKey("root_id"));
-        assertFalse(body.containsKey("reply_id"));
+        assertEquals("-1", body.get("root_id"));
+        assertEquals("-1", body.get("reply_id"));
         assertEquals("0", body.get("recommend_state"));
+    }
+
+    @Test
+    public void commentKeepsExplicitNoReplyTargetsAndNormalizesEmptyOnes() {
+        Map<String, String> body = OfficialRequestParams.createComment("42", "text", "-1", "");
+
+        assertEquals("-1", body.get("root_id"));
+        assertEquals("-1", body.get("reply_id"));
     }
 
     @Test
