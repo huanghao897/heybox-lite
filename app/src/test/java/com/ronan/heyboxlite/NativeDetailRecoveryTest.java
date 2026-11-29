@@ -6,6 +6,8 @@ import android.app.Application;
 import android.view.View;
 import android.widget.ScrollView;
 
+import java.util.concurrent.TimeUnit;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
@@ -94,14 +96,21 @@ public class NativeDetailRecoveryTest {
             f.navigation.returnFromUserSpace();
             assertEquals(3, f.requests.gets.size());
             assertEquals(EndpointProvider.linkWebView(), f.requests.gets.get(2).path);
+            View commentPage = f.page.commentScroll.getChildAt(0);
 
             oldWeb.onSuccess(webGame("99", "stale game"));
             f.advance(30);
             assertEquals(0, ArticleGameCards.count(link(f)));
             f.requests.gets.get(2).callback.onSuccess(webGame("70", "current game"));
-            f.advance(300);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (!link(f).has("_article_web_view") && System.nanoTime() < deadline) {
+                f.advance(24);
+                Thread.sleep(5);
+            }
+            f.advance(200);
 
             retained.assertOwners(f);
+            assertSame(commentPage, f.page.commentScroll.getChildAt(0));
             assertEquals(1, ArticleGameCards.count(link(f)));
             assertNotNull(NativeDetailTestFixture.find(f.page.articleScroll, GameCardView.class));
             assertEquals(3, f.requests.gets.size());

@@ -10,12 +10,14 @@ final class NativeDetailViewUpdate {
 
     static DetailPageAssembler.Result reuse(DetailPageAssembler.Result next,
                                             DetailPager pager, ScrollView article,
-                                            ScrollView comments) {
+                                            ScrollView comments, boolean keepCommentPage) {
         replace(article, next.articleScroll);
-        replace(comments, next.commentScroll);
+        // Article-only updates keep the rendered comments, sort selection and scroll position.
+        if (!keepCommentPage) replace(comments, next.commentScroll);
         return new DetailPageAssembler.Result(next.body, next.hsrc, next.authCode,
                 next.diagnostics, pager, article, comments, (FrameLayout) pager.getParent(),
-                next.articleCommentHost, next.commentPageHost, next.comments, next.pagePadding,
+                next.articleCommentHost, keepCommentPage ? null : next.commentPageHost,
+                next.comments, next.pagePadding,
                 next.roundHeaderTop, next.contentBlocks, next.videos);
     }
 

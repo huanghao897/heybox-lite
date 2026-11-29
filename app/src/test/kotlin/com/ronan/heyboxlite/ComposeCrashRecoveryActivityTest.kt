@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.view.autofill.AutofillManager
 import android.widget.TextView
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.platform.ComposeView
@@ -27,6 +28,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -41,6 +43,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowContextImpl
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class, qualifiers = "w240dp-h320dp-mdpi",
@@ -96,6 +101,32 @@ class ComposeCrashRecoveryActivityTest {
         ui.capture("mounted")
     }
 
+    @Test @Config(sdk = [30], qualifiers = "w192dp-h192dp-round-mdpi",
+        shadows = [NoAutofillServiceContext::class])
+    fun recoveryCanSaveAndRestartOnAndroid11WithoutTheAutofillService() {
+        val activity = compose.activity
+        assertNull(activity.getSystemService(AutofillManager::class.java))
+        compose.onNodeWithTag("crash-screen").assertIsDisplayed()
+        ComposeCrashRecoveryIoShadows.Exporter.result = "Download/heyboxlite/offline-fixture.txt"
+        ui.touch("crash-save")
+        awaitStatus("\u5df2\u4fdd\u5b58\u81f3 Download/heyboxlite")
+        assertEquals(1, ComposeCrashRecoveryIoShadows.Exporter.calls.get())
+
+        ui.touch("crash-restart", "\u91cd\u542f\u5e94\u7528")
+        assertEquals(SplashActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
+        assertTrue(activity.isFinishing)
+    }
+
+    @Test @Config(sdk = [30])
+    fun android11StillUsesAutofillWhenTheServiceExists() {
+        val activity = compose.activity
+        assertNotNull(activity.getSystemService(AutofillManager::class.java))
+        compose.onNodeWithTag("crash-screen").assertIsDisplayed()
+        val root = activity.findViewById<ViewGroup>(android.R.id.content)
+        val owner = descendants(root).first { it.javaClass.simpleName == "AndroidComposeView" }
+        assertNotNull(owner.javaClass.getMethod("getAutofill").invoke(owner))
+    }
+
     @Test fun manifestStillDeclaresAnUnexportedIndependentCrashProcess() {
         val activity = compose.activity
         val info = activity.packageManager.getActivityInfo(ComponentName(activity,
@@ -117,8 +148,10 @@ class ComposeCrashRecoveryActivityTest {
         assertEquals(ComposeCrashRecoveryFixtures.report, CrashReporter.latestCrashReport(activity))
     }
 
-    @Test fun exitTouchFinishesWithoutLaunchingTheMainApp() {
+    @Test @Config(sdk = [30], shadows = [NoAutofillServiceContext::class])
+    fun exitTouchFinishesWithoutLaunchingTheMainAppEvenWithoutAutofill() {
         val activity = compose.activity
+        assertNull(activity.getSystemService(AutofillManager::class.java))
         ui.touch("crash-exit", "\u9000\u51fa")
         assertTrue(activity.isFinishing)
         assertNull(shadowOf(activity).nextStartedActivity)
@@ -333,4 +366,11 @@ class ComposeCrashRecoveryActivityTest {
         yield(view)
         if (view is ViewGroup) for (index in 0 until view.childCount) yieldAll(descendants(view.getChildAt(index)))
     }
+}
+
+@Implements(className = "android.app.ContextImpl")
+internal class NoAutofillServiceContext : ShadowContextImpl() {
+    @Implementation
+    override fun getSystemService(name: String): Any? =
+        if (name == "autofill") null else super.getSystemService(name)
 }

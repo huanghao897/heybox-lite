@@ -46,7 +46,7 @@ internal class ComposeSavedPostsController(
         state.value = ComposeSavedPostsState(previous, loading = true)
         background {
             val cached = try {
-                filter(readCache(cacheKey))
+                filter(SavedPostParser.uniquePosts(readCache(cacheKey)))
             } catch (error: RuntimeException) {
                 cacheFailure(error)
                 emptyList()

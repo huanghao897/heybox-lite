@@ -72,9 +72,9 @@ class ComposeNativeDetailHandoffTest {
 
             val enrichment = JSONObject().put("result", JSONObject().put("game", JSONArray()
                 .put(JSONObject().put("steam_appid", "70").put("name", "Late game"))))
-            val enriched = body(f.nativeItem, "native-http")
-            assertEquals(0, ArticleGameCards.count(link(enriched)))
-            DetailResponseNormalizer.mergeArticleWebContent(enriched, enrichment)
+            val base = body(f.nativeItem, "native-http")
+            assertEquals(0, ArticleGameCards.count(link(base)))
+            val enriched = DetailResponseNormalizer.withArticleWebContent(base, enrichment)
             assertEquals("The stale response must be capable of scheduling a progressive render",
                 1, ArticleGameCards.count(link(enriched)))
 

@@ -9,6 +9,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Owns the document and views of the native fallback, never Compose route state. */
@@ -73,7 +74,10 @@ final class NativeDetailPage implements MainDetailFeatures.Host {
                     }
                 });
         if (replacing && pager != null && articleScroll != null && commentScroll != null) {
-            detail = NativeDetailViewUpdate.reuse(detail, pager, articleScroll, commentScroll);
+            JSONObject oldResult = body == null ? null : body.optJSONObject("result");
+            JSONArray oldComments = oldResult == null ? null : oldResult.optJSONArray("comments");
+            detail = NativeDetailViewUpdate.reuse(detail, pager, articleScroll, commentScroll,
+                    oldResult != null && oldComments == detail.comments);
         }
         body = detail.body;
         hsrc = detail.hsrc;
@@ -85,8 +89,10 @@ final class NativeDetailPage implements MainDetailFeatures.Host {
         install(detail, replacing, articleY, commentY, previousComments);
         features.commentsSection.populate(detail.articleCommentHost, detail.comments,
                 detail.pager, 72L, detail.articleScroll, articleY);
-        features.commentsSection.populate(detail.commentPageHost, detail.comments,
-                detail.pager, 140L, detail.commentScroll, commentY);
+        if (detail.commentPageHost != null) {
+            features.commentsSection.populate(detail.commentPageHost, detail.comments,
+                    detail.pager, 140L, detail.commentScroll, commentY);
+        }
         if (!replacing && savedY > 0) {
             DetailScrollRestorer.beforeFirstDraw(detail.articleScroll, savedY);
         }

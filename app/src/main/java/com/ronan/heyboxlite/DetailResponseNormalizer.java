@@ -98,13 +98,20 @@ final class DetailResponseNormalizer {
         mergeGameFields(link, fallback);
     }
 
-    static void mergeArticleWebContent(JSONObject response, JSONObject webResponse) {
-        if (response == null || webResponse == null) return;
+    static JSONObject withArticleWebContent(JSONObject response, JSONObject webResponse) {
+        if (response == null || webResponse == null) return response;
         JSONObject result = response.optJSONObject("result");
         JSONObject link = result == null ? null : result.optJSONObject("link");
-        if (link == null) return;
+        if (link == null) return response;
         try {
-            link.put("_article_web_view", webResponse);
+            // Only the path to the new article data changes. Keep the published JSON intact.
+            JSONObject updatedLink = copy(link);
+            updatedLink.put("_article_web_view", webResponse);
+            JSONObject updatedResult = copy(result);
+            updatedResult.put("link", updatedLink);
+            JSONObject updated = copy(response);
+            updated.put("result", updatedResult);
+            return updated;
         } catch (JSONException exception) {
             throw new IllegalStateException("Unable to merge article web content", exception);
         }

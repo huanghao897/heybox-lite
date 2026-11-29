@@ -172,7 +172,40 @@ class ComposeSavedPostsControllerTest {
         assertEquals(listOf("new-allowed"), fixture.saved.single().second.map { it.id })
     }
 
-    private class Fixture {
+    @Test fun cloudHistoryKeepsTheFirstValidRowForEachPostInServerOrder() {
+        val fixture = Fixture(history = true)
+        fixture.open()
+        fixture.flush()
+        val records = JSONArray()
+            .put(JSONObject().put("title", "Missing ID"))
+            .put(JSONObject().put("linkid", "").put("title", "Empty ID"))
+            .put(JSONObject().put("linkid", "  ").put("title", "Blank ID"))
+            .put(JSONObject().put("linkid", JSONObject.NULL).put("title", "Null ID"))
+            .put(JSONObject().put("link", JSONObject().put("link_id", "42").put("title", "First")))
+            .put(JSONObject().put("linkid", 42).put("title", "Duplicate"))
+            .put(JSONObject().put("linkid", "").put("link_id", " 7 ").put("title", "Second"))
+        fixture.requests.single().callback.onSuccess(JSONObject().put("result",
+            JSONObject().put("history_visit", records)))
+        fixture.flush()
+
+        val items = fixture.controller.state.value.items
+        assertEquals(listOf("42", "7"), items.map { it.id })
+        assertEquals(listOf("First", "Second"), items.map { it.title })
+        assertEquals(items.map { it.id }, fixture.saved.single().second.map { it.id })
+        assertFalse(items.any { it.favorited })
+    }
+
+    @Test fun oldHistoryCacheNeverPublishesBlankOrDuplicateListKeys() {
+        val fixture = Fixture(history = true)
+        fixture.cached = listOf(item(""), item("recent"), item(" "), item("recent"), item("older"))
+        fixture.open()
+        fixture.flush()
+
+        assertEquals(listOf("recent", "older"), fixture.controller.state.value.items.map { it.id })
+        assertEquals(EndpointProvider.history(), fixture.requests.single().path)
+    }
+
+    private class Fixture(private val history: Boolean = false) {
         var account = "42"
         var cached = emptyList<FeedItem>()
         var cacheError = false
@@ -184,7 +217,8 @@ class ComposeSavedPostsControllerTest {
         val cacheKeys = ArrayList<String>()
         val saved = ArrayList<Pair<String, List<FeedItem>>>()
         val controller = ComposeSavedPostsController(
-            path = EndpointProvider.favoriteLinks(), accountId = { account },
+            path = if (history) EndpointProvider.history() else EndpointProvider.favoriteLinks(),
+            accountId = { account },
             request = { path, params, callback -> requests.add(Request(path, params, callback)) },
             readCache = { key ->
                 cacheKeys.add(key)
@@ -197,12 +231,14 @@ class ComposeSavedPostsControllerTest {
             },
             filter = { items -> items.filter { it.id != "blocked" } },
             background = { tasks.add(it) }, publish = { ui.add(it) },
-            cacheFailure = { failures++ }, markFavorites = true,
+            cacheFailure = { failures++ }, markFavorites = !history,
             nowMillis = { clock },
         )
 
-        fun open(folder: String = "folder-a", force: Boolean = false) =
-            controller.load(folder, OfficialRequestParams.favorites(folder, 0, 30), force)
+        fun open(folder: String = "folder-a", force: Boolean = false) {
+            if (history) controller.load("history", OfficialRequestParams.history(0, 30), force)
+            else controller.load(folder, OfficialRequestParams.favorites(folder, 0, 30), force)
+        }
 
         fun flush() {
             while (tasks.isNotEmpty() || ui.isNotEmpty()) {

@@ -1,9 +1,12 @@
 package com.ronan.heyboxlite;
 
-import java.util.Iterator;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 final class SavedPostParser {
@@ -93,8 +96,11 @@ final class SavedPostParser {
     static JSONObject savedFeedValue(JSONObject wrapper) {
         JSONObject value = unwrapSavedItem(wrapper);
         if (value == null) return null;
+        String id = savedLinkId(value);
+        if (id.isEmpty()) return null;
         try {
             JSONObject merged = new JSONObject(value.toString());
+            merged.put("linkid", id);
             copyFirstInt(wrapper, merged, "link_award_num", "link_award_num", "like_num",
                     "award_num", "award_count", "like_count", "liked_num", "praise_num",
                     "praise_count", "total_award_num", "award", "awards", "up_num", "up");
@@ -115,8 +121,8 @@ final class SavedPostParser {
                 }
             }
             return merged;
-        } catch (Exception ignored) {
-            return value;
+        } catch (JSONException ignored) {
+            return null;
         }
     }
 
@@ -130,7 +136,17 @@ final class SavedPostParser {
                 if (value != null) items.add(FeedItem.from(value));
             }
         }
-        return items.isEmpty() ? FeedCollection.parse(body) : items;
+        return uniquePosts(links == null ? FeedCollection.parse(body) : items);
+    }
+
+    static List<FeedItem> uniquePosts(List<FeedItem> items) {
+        List<FeedItem> result = new ArrayList<>(items.size());
+        Set<String> ids = new HashSet<>();
+        for (FeedItem item : items) {
+            String id = item.id.trim();
+            if (!id.isEmpty() && !"null".equals(id) && ids.add(id)) result.add(item);
+        }
+        return result;
     }
 
     private static JSONArray findFolderArray(Object node, int depth) {
@@ -205,8 +221,8 @@ final class SavedPostParser {
         if (array == null || array.length() == 0) return false;
         for (int i = 0; i < Math.min(8, array.length()); i++) {
             JSONObject item = array.optJSONObject(i);
-            JSONObject value = item == null ? null : savedFeedValue(item);
-            if (value != null && !value.optString("linkid", value.optString("link_id")).isEmpty()) return true;
+            JSONObject value = unwrapSavedItem(item);
+            if (value != null && !savedLinkId(value).isEmpty()) return true;
         }
         return false;
     }
@@ -216,7 +232,7 @@ final class SavedPostParser {
         String[] keys = {"link", "link_info", "link_detail", "moment", "post", "favorite",
                 "fav", "record", "target", "source", "obj", "content", "data", "item"};
         for (int depth = 0; depth < 4 && current != null; depth++) {
-            if (!current.optString("linkid", current.optString("link_id")).isEmpty()) return current;
+            if (!savedLinkId(current).isEmpty()) return current;
             JSONObject next = null;
             for (String key : keys) {
                 next = current.optJSONObject(key);
@@ -226,6 +242,16 @@ final class SavedPostParser {
             current = next;
         }
         return current;
+    }
+
+    private static String savedLinkId(JSONObject item) {
+        return Json.first(idValue(item.opt("linkid")), idValue(item.opt("link_id")));
+    }
+
+    private static String idValue(Object value) {
+        if (!(value instanceof String) && !(value instanceof Number)) return "";
+        String id = value.toString().trim();
+        return "null".equals(id) ? "" : id;
     }
 
     private static void copyFirstInt(JSONObject source, JSONObject target, String targetKey, String... keys) {

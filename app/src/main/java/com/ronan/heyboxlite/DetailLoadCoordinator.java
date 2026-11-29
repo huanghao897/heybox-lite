@@ -11,6 +11,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.Locale;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 final class DetailLoadCoordinator {
     interface Host {
@@ -48,13 +50,19 @@ final class DetailLoadCoordinator {
 
     private static final String OFFLINE_CACHE_MESSAGE = "已显示离线缓存";
     private static final long ENTRY_LAYOUT_DELAY_MS = 24L;
+    private static final Executor ARTICLE_WEB_WORKER = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "heybox-article-web");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     private final Context context;
     private final ApiClient api;
     private final LocalCache cache;
     private final Handler handler;
     private final Host host;
-    private int requestToken;
+    private final Executor articleWebWorker;
+    private volatile int requestToken;
     private JSONObject pendingBody;
     private boolean rendered;
     private long loadStartedAt;
@@ -65,11 +73,17 @@ final class DetailLoadCoordinator {
 
     DetailLoadCoordinator(Context context, ApiClient api, LocalCache cache,
                           Handler handler, Host host) {
+        this(context, api, cache, handler, host, ARTICLE_WEB_WORKER);
+    }
+
+    DetailLoadCoordinator(Context context, ApiClient api, LocalCache cache,
+                          Handler handler, Host host, Executor articleWebWorker) {
         this.context = context;
         this.api = api;
         this.cache = cache;
         this.handler = handler;
         this.host = host;
+        this.articleWebWorker = articleWebWorker;
     }
 
     void load(FeedItem item) {
@@ -204,51 +218,76 @@ final class DetailLoadCoordinator {
 
     private void loadWeb(FeedItem item, JSONObject normalized, int token) {
         api.get(EndpointProvider.linkWebView(),
-                        OfficialRequestParams.articleWebView(item.id, item.hsrc),
-                        new ApiClient.Callback() {
-                        @Override
-                        public void onSuccess(JSONObject webBody) {
-                            if (!current(item, token) || stage != Stage.WEB) return;
-                            try {
-                                JSONObject result = normalized.optJSONObject("result");
-                                JSONObject link = result == null ? null
-                                        : result.optJSONObject("link");
-                                int beforeCards = ArticleGameCards.count(link);
-                                cache.log("article web shape link=" + item.id + " "
-                                        + ArticleGameResponseSummary.describe(webBody));
-                                DetailResponseNormalizer.mergeArticleWebContent(normalized,
-                                        webBody);
-                                cache.saveDetail(item.id, normalized);
-                                int afterCards = ArticleGameCards.count(link);
-                                cache.log("article web content loaded link=" + item.id
-                                        + " gameCards=" + afterCards
-                                        + " " + ArticleGameCards.fieldSummary(link));
-                                if (afterCards > beforeCards) {
-                                    pendingBody = normalized;
-                                    renderAfterEntry(item, token, false);
-                                } else {
-                                    cache.log("article web content unchanged link=" + item.id
-                                            + " reason=no_new_game_cards");
-                                }
-                            } catch (RuntimeException error) {
-                                cache.log("article web content rejected link=" + item.id
-                                        + " type=" + error.getClass().getSimpleName());
-                                if (rendered) {
-                                    host.toast("详情更新失败，已保留当前内容");
-                                }
-                            } finally {
-                                finishRequest();
-                            }
+                OfficialRequestParams.articleWebView(item.id, item.hsrc),
+                new ApiClient.Callback() {
+                    @Override public void onSuccess(JSONObject response) {
+                        if (!webCurrent(item, token)) return;
+                        try {
+                            JSONObject previousLink = detailLink(normalized);
+                            JSONObject updated = DetailResponseNormalizer.withArticleWebContent(
+                                    normalized, response);
+                            articleWebWorker.execute(() -> analyzeWeb(item, token, previousLink,
+                                    updated, response));
+                        } catch (RuntimeException error) {
+                            rejectWeb(item, token, error);
                         }
+                    }
 
-                        @Override
-                        public void onError(String message) {
-                            if (!current(item, token) || stage != Stage.WEB) return;
-                            finishRequest();
-                            cache.log("article web content unavailable link=" + item.id
-                                    + " reason=" + message);
-                        }
-                        });
+                    @Override public void onError(String message) {
+                        if (!webCurrent(item, token)) return;
+                        finishRequest();
+                        cache.log("article web content unavailable link=" + item.id
+                                + " reason=" + message);
+                    }
+                });
+    }
+
+    private void analyzeWeb(FeedItem item, int token, JSONObject previousLink, JSONObject updated,
+                            JSONObject response) {
+        if (token != requestToken) return;
+        try {
+            JSONObject link = detailLink(updated);
+            int beforeCards = ArticleGameCards.count(previousLink);
+            String shape = ArticleGameResponseSummary.describe(response);
+            int afterCards = ArticleGameCards.count(link);
+            String fields = ArticleGameCards.fieldSummary(link);
+            handler.post(() -> publishWeb(item, token, updated, afterCards > beforeCards,
+                    "article web shape link=" + item.id + " " + shape,
+                    "article web content loaded link=" + item.id + " gameCards=" + afterCards
+                            + " " + fields));
+        } catch (RuntimeException error) {
+            handler.post(() -> rejectWeb(item, token, error));
+        }
+    }
+
+    private void publishWeb(FeedItem item, int token, JSONObject updated, boolean hasNewCards,
+                            String shape, String summary) {
+        if (!webCurrent(item, token)) return;
+        try {
+            cache.log(shape);
+            cache.saveDetail(item.id, updated);
+            cache.log(summary);
+            if (hasNewCards) {
+                pendingBody = updated;
+                renderAfterEntry(item, token, false);
+            }
+        } catch (RuntimeException error) {
+            rejectWeb(item, token, error);
+            return;
+        }
+        finishRequest();
+    }
+
+    private boolean webCurrent(FeedItem item, int token) {
+        return current(item, token) && stage == Stage.WEB;
+    }
+
+    private void rejectWeb(FeedItem item, int token, RuntimeException error) {
+        if (!webCurrent(item, token)) return;
+        cache.log("article web content rejected link=" + item.id
+                + " type=" + error.getClass().getSimpleName());
+        if (rendered) host.toast("详情更新失败，已保留当前内容");
+        finishRequest();
     }
 
     private void finishRequest() {
@@ -368,8 +407,12 @@ final class DetailLoadCoordinator {
     }
 
     private static boolean hasLink(JSONObject body) {
+        return detailLink(body) != null;
+    }
+
+    private static JSONObject detailLink(JSONObject body) {
         JSONObject result = body == null ? null : body.optJSONObject("result");
-        return result != null && result.optJSONObject("link") != null;
+        return result == null ? null : result.optJSONObject("link");
     }
 
     private static String blockedMessage(JSONObject body) {

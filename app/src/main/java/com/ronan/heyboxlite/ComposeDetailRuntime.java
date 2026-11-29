@@ -94,13 +94,13 @@ final class ComposeDetailRuntime implements AutoCloseable {
         if (!current()) return;
         int request = ++generation;
         boolean playGif = activity.session.playGif();
-        // The loader may merge a later web response into the same JSON tree.
-        String snapshot = source.toString();
         parseInFlight = true;
         parser.execute(() -> {
             if (closed || generation != request) return;
             try {
-                ComposeDetailDocument value = ComposeDetailDocument.parse(new JSONObject(snapshot), fallback, playGif);
+                // Parse a private snapshot. The loader publishes web updates as a new document.
+                ComposeDetailDocument value = ComposeDetailDocument.parse(
+                        new JSONObject(source.toString()), fallback, playGif);
                 activity.handler.post(() -> {
                     if (!current() || generation != request) return;
                     activity.postActions.interactions().apply(value.getItem());

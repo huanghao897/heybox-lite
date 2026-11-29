@@ -1,3 +1,15 @@
+import com.android.build.api.instrumentation.AsmClassVisitorFactory
+import com.android.build.api.instrumentation.ClassContext
+import com.android.build.api.instrumentation.ClassData
+import com.android.build.api.instrumentation.InstrumentationParameters
+import com.android.build.api.instrumentation.InstrumentationScope
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.type.ArtifactTypeDefinition
+import org.gradle.api.attributes.Attribute
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
+
 plugins {
     id "com.android.application"
     id "org.jetbrains.kotlin.android"
@@ -97,6 +109,72 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    variant.instrumentation.transformClassesWith(
+            ComposeAutofillGuard, InstrumentationScope.ALL) { }
+
+    // AGP 8.13 uses the original dependency for JVM tests unless the ASM output is selected.
+    if (variant.unitTest != null) {
+        def instrumentedCompose = variant.runtimeConfiguration.incoming.artifactView {
+            componentFilter { id ->
+                id instanceof ModuleComponentIdentifier && id.group == "androidx.compose.ui" && id.module == "ui-android"
+            }
+            attributes {
+                attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "android-asm-instrumented-jars")
+                attribute(Attribute.of("asm-transformed-variant", String), variant.name)
+            }
+        }.files
+        variant.unitTest.configureTestTask { test ->
+            test.classpath = instrumentedCompose + test.classpath
+        }
+    }
+}
+
+// Remove with the Compose upgrade that supports missing Autofill services.
+abstract class ComposeAutofillGuard implements AsmClassVisitorFactory<InstrumentationParameters.None> {
+    private static final String OWNER = "androidx/compose/ui/platform/AndroidComposeView"
+
+    @Override boolean isInstrumentable(ClassData data) {
+        data.className == OWNER.replace('/', '.')
+    }
+
+    @Override ClassVisitor createClassVisitor(ClassContext context, ClassVisitor next) {
+        new ClassVisitor(Opcodes.ASM9, next) {
+            private boolean patched
+
+            @Override MethodVisitor visitMethod(int access, String name, String descriptor,
+                                                String signature, String[] exceptions) {
+                MethodVisitor method = super.visitMethod(access, name, descriptor, signature, exceptions)
+                if (name != "autofillSupported" || descriptor != "()Z") return method
+                return new MethodVisitor(Opcodes.ASM9, method) {
+                    @Override void visitInsn(int opcode) {
+                        if (opcode == Opcodes.IRETURN) {
+                            super.visitVarInsn(Opcodes.ALOAD, 0)
+                            super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, OWNER, "getContext",
+                                    "()Landroid/content/Context;", false)
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC,
+                                    "com/ronan/heyboxlite/ComposeAutofillAvailability", "hasService",
+                                    "(Landroid/content/Context;)Z", false)
+                            super.visitInsn(Opcodes.IAND)
+                            patched = true
+                        }
+                        super.visitInsn(opcode)
+                    }
+
+                    @Override void visitMaxs(int maxStack, int maxLocals) {
+                        super.visitMaxs(Math.max(maxStack, 2), maxLocals)
+                    }
+                }
+            }
+
+            @Override void visitEnd() {
+                if (!patched) throw new GradleException("Recheck the Compose Autofill compatibility guard")
+                super.visitEnd()
+            }
+        }
     }
 }
 

@@ -9,6 +9,7 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import java.io.Closeable
 import java.time.Duration
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -88,8 +89,11 @@ class ComposeDetailLoadCompletionTest {
             assertEquals(0, f.host.finished)
             val visibleCount = f.host.documents.size
 
-            if (success) f.requests.last().callback.onSuccess(JSONObject().put("result", JSONObject()))
-            else f.requests.last().callback.onError("offline enrichment")
+            if (success) {
+                f.requests.last().callback.onSuccess(JSONObject().put("result", JSONObject()))
+                assertEquals(0, f.host.finished)
+                f.runWebWork()
+            } else f.requests.last().callback.onError("offline enrichment")
 
             assertEquals(1, f.host.finished)
             f.advance()
@@ -217,6 +221,45 @@ class ComposeDetailLoadCompletionTest {
         }
     }
 
+    @Test fun webAnalysisRunsAfterBasePublicationAndDoesNotMutateThePublishedDocument() {
+        Fixture(article = true).use { f ->
+            f.loader.load(f.item)
+            f.requests.single().callback.onSuccess(body("article"))
+            f.advance()
+            val first = f.host.documents.single()
+            f.requests.last().callback.onSuccess(webGame())
+            assertEquals(1, f.webWork.size)
+            assertEquals(0, f.host.finished)
+            assertFalse(link(first).has("_article_web_view"))
+
+            f.runWebWork()
+            assertTrue(f.loader.hasPendingRender())
+            assertEquals(1, f.host.finished)
+            assertFalse(link(first).has("_article_web_view"))
+            f.advance()
+            assertEquals(2, f.host.documents.size)
+            assertEquals(1, ArticleGameCards.count(link(f.host.documents.last())))
+        }
+    }
+
+    @Test fun processedWebResultsCannotPublishAfterReopeningTheSamePost() {
+        Fixture(article = true).use { f ->
+            f.loader.load(f.item)
+            f.requests.single().callback.onSuccess(body("first"))
+            f.advance()
+            f.requests.last().callback.onSuccess(webGame())
+            f.webWork.removeFirst().run()
+
+            f.loader.load(f.item)
+            f.requests.last().callback.onSuccess(body("reopened"))
+            f.advance()
+
+            assertEquals(0, f.host.finished)
+            assertEquals("reopened", link(f.host.documents.last()).getString("text"))
+            assertTrue(f.host.documents.none { link(it).has("_article_web_view") })
+        }
+    }
+
     private class Fixture(article: Boolean = false) : Closeable {
         private val context = ApplicationProvider.getApplicationContext<Application>()
         private val api = ApiClient(SessionStore(context))
@@ -224,8 +267,9 @@ class ComposeDetailLoadCompletionTest {
         val item: FeedItem = FeedItem.from(JSONObject().put("linkid", "completion-post")
             .put("is_article", if (article) 1 else 0))
         val host = RecordingHost()
+        val webWork = ArrayDeque<Runnable>()
         val loader = DetailLoadCoordinator(context, api, LocalCache(context),
-            Handler(Looper.getMainLooper()), host)
+            Handler(Looper.getMainLooper()), host) { webWork.addLast(it) }
 
         init {
             setConnected(true)
@@ -240,6 +284,11 @@ class ComposeDetailLoadCompletionTest {
         }
 
         fun advance() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(24))
+
+        fun runWebWork() {
+            webWork.removeFirst().run()
+            shadowOf(Looper.getMainLooper()).idle()
+        }
 
         override fun close() {
             loader.close()
@@ -258,7 +307,7 @@ class ComposeDetailLoadCompletionTest {
         override fun active(item: FeedItem) = active
         override fun hideLoading() = Unit
         override fun renderDetail(body: JSONObject, fallback: FeedItem) {
-            documents += JSONObject(body.toString())
+            documents += body
             onRender()
         }
         override fun refreshOffline(item: FeedItem, body: JSONObject) = Unit
@@ -269,6 +318,11 @@ class ComposeDetailLoadCompletionTest {
 
     private fun body(text: String) = JSONObject().put("result", JSONObject().put("link",
         JSONObject().put("linkid", "completion-post").put("text", text)))
+
+    private fun webGame() = JSONObject().put("result", JSONObject().put("game", JSONArray()
+        .put(JSONObject().put("steam_appid", "70").put("name", "Article game"))))
+
+    private fun link(body: JSONObject) = body.getJSONObject("result").getJSONObject("link")
 }
 
 @Implements(value = ApiClient::class, isInAndroidSdk = false)
