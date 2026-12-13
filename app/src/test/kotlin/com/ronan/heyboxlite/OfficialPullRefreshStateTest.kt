@@ -27,7 +27,7 @@ class OfficialPullRefreshStateTest {
     }
 
     @Test fun motionOffReleaseHidesAPartialPullWithoutWaitingForAFrame() = runBlocking {
-        val state = OfficialPullRefreshState().apply { animateTransitions = false }
+        val state = OfficialPullRefreshState().apply { transitionMs = 0 }
         state.snapTo(0.4f)
         // Material awaits animateToHidden before letting the child fling.
         // A zero-duration tween still needs a frame clock, unlike a snap.
@@ -37,7 +37,7 @@ class OfficialPullRefreshStateTest {
     }
 
     @Test fun motionOffRefreshThresholdDoesNotWaitForAFrame() = runBlocking {
-        val state = OfficialPullRefreshState().apply { animateTransitions = false }
+        val state = OfficialPullRefreshState().apply { transitionMs = 0 }
         state.snapTo(1.2f)
         state.animateToThreshold()
         assertEquals(1f, state.distanceFraction, 0f)

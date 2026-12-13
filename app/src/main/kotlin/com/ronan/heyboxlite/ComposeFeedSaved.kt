@@ -71,8 +71,13 @@ internal fun SavedPage(title: String, theme: ComposeThemeState, onBack: () -> Un
 }
 
 @Composable
-internal fun ColumnScope.SavedEmpty(message: String, theme: ComposeThemeState) {
-    WatchEmptyState(message, Modifier.weight(1f), fill = true, theme = theme)
+internal fun ColumnScope.SavedEmpty(message: String, @androidx.annotation.DrawableRes icon: Int) {
+    WatchEmptyState(message, Modifier.weight(1f), fill = true, icon = icon)
+}
+
+@Composable
+internal fun ColumnScope.SavedError(message: String, onRetry: () -> Unit) {
+    WatchErrorState(message, onRetry, Modifier.weight(1f), fill = true)
 }
 
 @Composable

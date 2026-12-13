@@ -20,6 +20,7 @@ import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,7 +62,7 @@ internal fun OfficialPullRefreshBox(
     var requestPending by remember { mutableStateOf(false) }
     var releaseConfirmed by remember { mutableStateOf(false) }
     val showingRefresh = refreshing || requestPending
-    state.animateTransitions = theme.motionLevel != MotionLevel.OFF
+    state.transitionMs = theme.duration(240)
     LaunchedEffect(requestPending) {
         if (requestPending) {
             // Material must observe a refresh cycle even when the request finishes synchronously
@@ -120,7 +121,7 @@ internal fun OfficialPullRefreshBox(
 @Stable
 internal class OfficialPullRefreshState : PullToRefreshState {
     private val position = Animatable(0f)
-    var animateTransitions = true
+    var transitionMs = 240
     override val distanceFraction: Float get() = position.value
     override val isAnimating: Boolean get() = position.isRunning
 
@@ -131,8 +132,8 @@ internal class OfficialPullRefreshState : PullToRefreshState {
     private suspend fun settle(target: Float) {
         // Material awaits this before every child fling, even when no header was pulled.
         if (position.value == target && !position.isRunning) return
-        if (animateTransitions) {
-            position.animateTo(target, tween(250, easing = LinearOutSlowInEasing))
+        if (transitionMs > 0) {
+            position.animateTo(target, tween(transitionMs, easing = LinearOutSlowInEasing))
         } else {
             // Even tween(0) waits for a frame before returning control to the list.
             position.snapTo(target)
@@ -152,7 +153,8 @@ private fun OfficialRefreshHeader(
     val result = rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.official_pull_refresh))
     // Refresh is live status feedback, not a decorative page transition. Low-RAM
     // watches default to motion OFF and may also set the system animator scale to 0.
-    val playing = active && (refreshing || state.distanceFraction > 0.4f)
+    val pulled by remember(state) { derivedStateOf { state.distanceFraction > 0.4f } }
+    val playing = active && (refreshing || pulled)
     val animatedProgress by animateLottieCompositionAsState(
         composition = result.value,
         isPlaying = playing,

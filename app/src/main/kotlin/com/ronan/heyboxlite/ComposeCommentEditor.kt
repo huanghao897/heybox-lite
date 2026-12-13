@@ -1,16 +1,9 @@
 package com.ronan.heyboxlite
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 
@@ -26,20 +19,10 @@ internal fun ComposeCommentEditor(state: ComposeCommentEditorState, actions: Com
         }) {
         if (state.recipient.isNotBlank()) Text("回复 ${state.recipient}", color = theme.muted,
             fontSize = watchSp(WatchType.CAPTION))
-        BasicTextField(value = state.text, onValueChange = actions::changeText,
-            enabled = !state.sending, textStyle = TextStyle(color = theme.text,
-                fontSize = watchSp(WatchType.BODY), lineHeight = watchLineHeight(WatchType.BODY)),
-            modifier = Modifier.fillMaxWidth().heightIn(min = watchDp(80))
-                .testTag("comment-editor-text")
-                .clip(RoundedCornerShape(watchDp(WatchRadius.MEDIUM))).background(theme.panel)
-                .padding(watchDp(10)),
-            decorationBox = { input ->
-                Column {
-                    if (state.text.isEmpty()) Text("友好交流，理性讨论", color = theme.subtle,
-                        fontSize = watchSp(WatchType.SECONDARY))
-                    input()
-                }
-            })
-        if (state.error.isNotBlank()) Text(state.error, color = theme.muted, fontSize = watchSp(WatchType.CAPTION))
+        WatchInput(state.text, actions::changeText, if (state.replyId.isBlank()) "评论内容" else "回复内容",
+            modifier = Modifier.heightIn(min = watchDp(80)).testTag("comment-editor-text"),
+            hint = "友好交流，理性讨论", errorMessage = state.error, enabled = !state.sending, singleLine = false,
+            textStyle = TextStyle(fontSize = watchSp(WatchType.BODY), lineHeight = watchLineHeight(WatchType.BODY)))
+        if (state.error.isNotBlank()) Text(state.error, color = theme.danger, fontSize = watchSp(WatchType.CAPTION))
     }
 }

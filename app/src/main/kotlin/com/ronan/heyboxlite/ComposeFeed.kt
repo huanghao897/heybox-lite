@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
@@ -83,6 +82,7 @@ internal fun ComposeFeedScreen(
     presentations: Map<FeedItem, ComposeFeedPresentation> = emptyMap(),
     actionRevision: Int = 0,
     rotaryInput: ComposeFeedRotaryInput? = null,
+    failure: ComposeFeedFailure? = null,
 ) {
     val presentationCache = remember { ComposeFeedPresentationCache() }
     HeyboxComposeTheme(services.theme) {
@@ -102,10 +102,10 @@ internal fun ComposeFeedScreen(
                 .background(theme.background),
         ) {
             val horizontal = feedHorizontalPadding(maxWidth, theme)
-            val top = if (theme.roundScreen) watchHeaderTop(maxWidth, theme) else (8 * theme.uiScale).dp
+            val top = if (theme.roundScreen) watchHeaderTop(maxWidth, theme) else (6 * theme.uiScale).dp
             val searchInset = if (theme.roundScreen) watchHeaderHorizontal(maxWidth, theme) - horizontal else 0.dp
             if (observeLoadMore) {
-                ObserveFeedLoadMore(listState, items.size, loading, noMore, onLoadMore)
+                ObserveFeedLoadMore(listState, items.size, loading, noMore || failure != null, onLoadMore)
             }
             OfficialPullRefreshBox(
                 refreshing = refreshing,
@@ -123,17 +123,24 @@ internal fun ComposeFeedScreen(
                         bottom = watchListEndPadding(withBottomNavigation = true),
                     ),
                     verticalArrangement = Arrangement.spacedBy(
-                        (10 * theme.uiScale).dp,
+                        (7 * theme.uiScale).dp,
                     ),
                 ) {
                     item(key = "feed-search", contentType = "feed-search") {
                         androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = searchInset)) {
                             FeedToolbar(theme = theme, onSearch = onSearch)
                         }
+                        if (failure?.reset == true && items.isNotEmpty()) {
+                            SavedLoadError("刷新失败", cached = false, onRetry = onRefresh)
+                        }
                     }
                     if (loading && items.isEmpty()) {
                         item(key = "feed-loading") {
                             FeedLoading(theme)
+                        }
+                    } else if (items.isEmpty() && failure != null) {
+                        item(key = "feed-error") {
+                            WatchErrorState("内容加载失败", if (failure.reset) onRefresh else onLoadMore, fill = true)
                         }
                     } else if (items.isEmpty()) {
                         item(key = "feed-empty") {
@@ -160,7 +167,8 @@ internal fun ComposeFeedScreen(
                             )
                         }
                         item(key = "feed-footer", contentType = "feed-footer") {
-                            FeedFooter(loading, noMore, theme, onLoadMore)
+                            if (failure?.reset == false) WatchErrorState("下一页加载失败", onLoadMore)
+                            else FeedFooter(loading, noMore, theme, onLoadMore)
                         }
                     }
                 }
@@ -168,23 +176,6 @@ internal fun ComposeFeedScreen(
         }
     }
 }
-
-internal fun composePreviewTheme(roundScreen: Boolean): ComposeThemeState = ComposeThemeState(
-    dark = true,
-    background = Color(0xFF0A0A0B),
-    panel = Color(0xFF161618),
-    panelElevated = Color(0xFF26262A),
-    text = Color(0xFFF5F5F7),
-    muted = Color(0xFFB2B2B8),
-    subtle = Color(0xFF84848B),
-    hairline = Color(0xFF2C2C30),
-    accent = Color(0xFFFF7A45),
-    link = Color(0xFF59A9EB),
-    onAccent = Color.Black,
-    uiScale = if (roundScreen) 0.82f else 1f,
-    textScale = 1f,
-    roundScreen = roundScreen,
-)
 
 private fun previewFeedItem(): FeedItem = FeedItem.from(
     org.json.JSONObject()

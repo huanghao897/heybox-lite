@@ -144,7 +144,10 @@ internal class ComposeTutorialUiTest : ComposeRoundLayoutHarness() {
         assertFits("下一步")
         val range = compose.onNodeWithTag("tutorial-content").fetchSemanticsNode()
             .config[SemanticsProperties.VerticalScrollAxisRange]
-        assertTrue("The long tutorial must scroll in a short window", range.maxValue() > 0f)
+        val sizes = listOf("frame", "content", "step-title", "step-body").associateWith {
+            compose.onNodeWithTag("tutorial-$it").fetchSemanticsNode().size
+        }
+        assertTrue("The long tutorial must scroll in a short window: $sizes", range.maxValue() > 0f)
         assertScrollableBody(TutorialCatalog.steps(TutorialTopic.SERVICE_REGISTER).first().body)
         click("下一步")
         click("知道了")

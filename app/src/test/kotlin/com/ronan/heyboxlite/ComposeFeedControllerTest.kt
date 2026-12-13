@@ -205,7 +205,7 @@ class ComposeFeedControllerTest {
         assertSame(before, fixture.controller.items.value)
         assertFalse(fixture.controller.loading.value)
         assertFalse(fixture.controller.refreshing.value)
-        assertEquals("offline", fixture.controller.error.value)
+        assertEquals(ComposeFeedFailure(true, "offline"), fixture.controller.error.value)
         fixture.controller.refresh()
         assertEquals(3, fixture.requests.size)
     }
@@ -223,7 +223,7 @@ class ComposeFeedControllerTest {
         assertSame(before, fixture.controller.items.value)
         assertFalse(fixture.controller.loading.value)
         assertFalse(fixture.controller.refreshing.value)
-        assertEquals("内容解析失败，请重试", fixture.controller.error.value)
+        assertEquals(ComposeFeedFailure(true, "内容解析失败，请重试"), fixture.controller.error.value)
         fixture.controller.refresh()
         assertEquals(3, fixture.requests.size)
     }
@@ -237,7 +237,9 @@ class ComposeFeedControllerTest {
         fixture.requests.last().callback.onError("offline")
         assertFalse(fixture.controller.loadingMore.value)
         assertFalse(fixture.controller.noMore.value)
+        assertEquals(ComposeFeedFailure(false, "offline"), fixture.controller.error.value)
         fixture.controller.loadMore()
+        assertEquals(null, fixture.controller.error.value)
         assertEquals(params, fixture.requests.last().params)
     }
 
@@ -353,7 +355,7 @@ class ComposeFeedControllerTest {
         assertTrue(f.saved.isEmpty())
         f.requests.last().callback.onError("new offline")
         assertFalse(f.controller.loading.value)
-        assertEquals("new offline", f.controller.error.value)
+        assertEquals(ComposeFeedFailure(true, "new offline"), f.controller.error.value)
         assertTrue(f.worker.tasks.isEmpty())
         f.controller.refresh()
         assertEquals(3, f.requests.size)

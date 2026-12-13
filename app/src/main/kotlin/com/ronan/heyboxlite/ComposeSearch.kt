@@ -53,7 +53,7 @@ internal fun ComposeSearchScreen(
             }
             Column(modifier = Modifier.fillMaxSize().testTag("search-page-content")) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = horizontal)) {
-                    ComposeLeadingSearchInput(query, "搜索帖子、作者或关键词", onQueryChange)
+                    ComposeLeadingSearchInput(query, WATCH_SEARCH_LABEL, onQueryChange)
                 }
                 when {
                     query.isBlank() && history.isNotEmpty() -> Box(

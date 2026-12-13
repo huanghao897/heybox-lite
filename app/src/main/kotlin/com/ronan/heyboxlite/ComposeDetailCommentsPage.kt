@@ -1,18 +1,13 @@
 package com.ronan.heyboxlite
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -57,7 +52,7 @@ internal fun ComposeDetailCommentsPage(
         state = listState,
         userScrollEnabled = active,
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(watchDp(10)),
+        verticalArrangement = Arrangement.spacedBy(watchDp(6)),
     ) {
         composeDetailCommentItems(item, ordered, commentKeys, latest, { latest = it }, loading,
             theme, media, services, replyStates, onCommentAction, onOpenUser, showDivider = false)
@@ -90,14 +85,13 @@ internal fun LazyListScope.composeDetailCommentItems(
     item(key = "comment-heading", contentType = "comment-heading") {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val inset = if (showDivider) 0.dp else watchLeadingHeadingHorizontal(maxWidth, theme)
-            Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(watchDp(8))) {
+            Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(watchDp(4))) {
                 if (showDivider) HorizontalDivider(color = theme.hairline)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("评论 ${maxOf(item.comments, ordered.size)}", Modifier.weight(1f), fontSize = watchSp(WatchType.BODY),
                         color = theme.text, fontWeight = FontWeight.SemiBold)
                     Row(Modifier.testTag("comment-sort-tabs"), verticalAlignment = Alignment.CenterVertically) {
                         ComposeDetailSortTab("热门", !latest) { onLatest(false) }
-                        Box(Modifier.width(0.5.dp).height(watchDp(9)).background(theme.hairline))
                         ComposeDetailSortTab("最新", latest) { onLatest(true) }
                     }
                 }

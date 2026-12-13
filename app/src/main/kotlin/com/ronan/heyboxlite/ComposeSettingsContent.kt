@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,9 +41,9 @@ internal fun ComposeContentCacheScreen(
     fun changed() = onSettingsChanged()
 
     WatchPage("内容与缓存", onBack) {
-        WatchSectionTitle("浏览与交互")
+        WatchSectionTitle("图片与流量")
         WatchCard {
-            WatchSwitchRow("省流模式", dataSaver, R.drawable.il_image) { value ->
+            WatchSwitchRow("省流模式", dataSaver, R.drawable.il_globe) { value ->
                 dataSaver = value
                 session.setDataSaverEnabled(value)
                 changed()
@@ -55,12 +53,12 @@ internal fun ComposeContentCacheScreen(
                 session.setNoImage(value)
                 changed()
             }
-            WatchSwitchRow("游戏卡片无图", gameCardNoImage, R.drawable.il_image) { value ->
+            WatchSwitchRow("游戏卡片无图", gameCardNoImage, R.drawable.ic_game_link) { value ->
                 gameCardNoImage = value
                 session.setGameCardNoImage(value)
                 changed()
             }
-            WatchSwitchRow("查看原图", originalImages, R.drawable.il_image) { value ->
+            WatchSwitchRow("查看原图", originalImages, R.drawable.il_zoom) { value ->
                 originalImages = value
                 session.setOriginalImages(value)
                 changed()
@@ -70,6 +68,9 @@ internal fun ComposeContentCacheScreen(
                 session.setPlayGif(value)
                 changed()
             }
+        }
+        WatchSectionTitle("表冠与手势")
+        WatchCard {
             WatchSwitchRow("表冠滚动", crownEnabled, R.drawable.il_scroll) { value ->
                 crownEnabled = value
                 session.setCrownScrollEnabled(value)
@@ -88,7 +89,7 @@ internal fun ComposeContentCacheScreen(
                 session.setCrownScrollSpeed(value)
                 changed()
             }
-            WatchSwitchRow("表冠触感", crownHaptics, R.drawable.il_info) { value ->
+            WatchSwitchRow("表冠触感", crownHaptics, R.drawable.il_crown) { value ->
                 crownHaptics = value
                 session.setCrownHapticsEnabled(value)
                 changed()
@@ -108,6 +109,9 @@ internal fun ComposeContentCacheScreen(
                 session.setConfirmExitOnBack(value)
                 changed()
             }
+        }
+        WatchSectionTitle("阅读与评论")
+        WatchCard {
             WatchSwitchRow("记住帖子阅读位置", rememberScroll, R.drawable.il_reading) { value ->
                 rememberScroll = value
                 session.setRememberDetailScroll(value)
@@ -146,32 +150,10 @@ internal fun ComposeContentCacheScreen(
                     fontSize = watchSp(WatchType.CAPTION),
                 )
                 Spacer(modifier = Modifier.height(watchDp(6)))
-                BasicTextField(
-                    value = filter,
-                    onValueChange = { filter = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(watchDp(62))
-                        .background(
-                            LocalHeyboxTheme.current.background,
-                            RoundedCornerShape(watchDp(WatchRadius.MEDIUM)),
-                        )
-                        .padding(horizontal = watchDp(10), vertical = watchDp(8)),
-                    textStyle = TextStyle(
-                        color = LocalHeyboxTheme.current.text,
-                        fontSize = watchSp(WatchType.SECONDARY),
-                    ),
-                    decorationBox = { field ->
-                        if (filter.isEmpty()) {
-                            Text(
-                                text = "例如：抽奖，广告",
-                                color = LocalHeyboxTheme.current.subtle,
-                                fontSize = watchSp(WatchType.SECONDARY),
-                            )
-                        }
-                        field()
-                    },
-                )
+                WatchInput(filter, { filter = it }, "屏蔽关键词", Modifier.height(watchTouchDp(62)),
+                    hint = "例如：抽奖，广告", background = LocalHeyboxTheme.current.background, singleLine = false,
+                    textStyle = TextStyle(fontSize = watchSp(WatchType.SECONDARY),
+                        lineHeight = watchLineHeight(WatchType.SECONDARY)))
                 WatchActionText("保存内容过滤") {
                     session.setBlockKeywords(filter)
                     changed()
@@ -192,17 +174,17 @@ internal fun ComposeContentCacheScreen(
             )
             WatchRow(
                 title = "导出日志",
-                icon = R.drawable.il_scroll,
+                icon = R.drawable.il_file_down,
                 onClick = { onNavigate("diagnostics_export") },
             )
             WatchRow(
                 title = "上传日志",
-                icon = R.drawable.il_info,
+                icon = R.drawable.il_file_up,
                 onClick = { onNavigate("diagnostics_upload") },
             )
             WatchRow(
                 title = "崩溃测试",
-                icon = R.drawable.il_info,
+                icon = R.drawable.il_warning,
                 onClick = { onNavigate("crash_test") },
             )
             WatchRow(

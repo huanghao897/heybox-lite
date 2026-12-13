@@ -177,7 +177,7 @@ private fun ComposeUpdateDialog(
 ) {
     WatchDialog("发现新版本 ${result.version}", onDismiss, actions = {
         WatchActionButton("稍后", onDismiss, Modifier.weight(1f))
-        WatchActionButton("下载", onDownload, Modifier.weight(1f))
+        WatchActionButton("下载", onDownload, Modifier.weight(1f), primary = true)
     }) {
         Text(
             text = "当前版本：${BuildConfig.VERSION_NAME}\n最新版本：${result.version}" +
@@ -230,17 +230,19 @@ internal fun ComposeAnnouncementBoardScreen(services: ComposeServices, onBack: (
             onClick = { refresh += 1 },
         )
         items.forEach { item ->
-            WatchCard {
-                WatchRow(
-                    title = item.title.ifBlank { "公告" },
-                    value = item.updatedAt,
-                    onClick = { selected = item },
-                )
+            WatchCard(onClick = { selected = item }) {
+                if (item.title.isNotBlank() || item.updatedAt.isNotBlank()) {
+                    WatchRow(
+                        title = item.title.ifBlank { item.updatedAt },
+                        value = if (item.title.isNotBlank()) item.updatedAt else "",
+                        chevron = true,
+                    )
+                }
                 Text(
                     text = item.content.take(200),
-                    color = LocalHeyboxTheme.current.muted,
-                    fontSize = watchSp(WatchType.CAPTION),
-                    lineHeight = watchLineHeight(WatchType.CAPTION),
+                    color = LocalHeyboxTheme.current.text,
+                    fontSize = watchSp(WatchType.SECONDARY),
+                    lineHeight = watchLineHeight(WatchType.SECONDARY),
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = watchDp(11), vertical = watchDp(5)),
@@ -275,7 +277,7 @@ internal fun ComposeAnnouncementDialog(
 ) {
     WatchDialog(item.title, onDismiss, actions = {
         WatchActionButton("不再提醒", onSuppress, Modifier.weight(1f))
-        WatchActionButton("知道了", onAcknowledge, Modifier.weight(1f))
+        WatchActionButton("知道了", onAcknowledge, Modifier.weight(1f), primary = true)
     }) {
         Text(item.content, color = LocalHeyboxTheme.current.muted,
             fontSize = watchSp(WatchType.SECONDARY), lineHeight = watchLineHeight(WatchType.SECONDARY))

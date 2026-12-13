@@ -1,15 +1,12 @@
 package com.ronan.heyboxlite
 
 import android.net.Uri
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -17,7 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 
 internal data class ComposeUserSpaceRoute(
     val userId: String,
@@ -56,67 +52,39 @@ internal fun ComposeUserSpaceScreen(
     }
     LaunchedEffect(controller, route) { if (retainedController == null) controller.load(route) }
 
-    WatchPage(state.name, onBack) {
-        WatchCard {
-            ComposeAccountIdentity(state.name, "ID ${route.userId}", state.signature) {
-                ComposeRemoteImage(
-                    state.avatar, theme, services.session.noImage(), watchDp(48), CircleShape,
-                    "用户头像", Modifier.size(watchDp(48)),
-                )
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = watchDp(11), vertical = watchDp(5))) {
-                WatchStat("关注", state.follows, Modifier.weight(1f))
-                WatchStat("粉丝", state.fans, Modifier.weight(1f))
-                WatchStat("获赞", state.likes, Modifier.weight(1f))
+    val posts = remember(state.items, articlesOnly) {
+        if (articlesOnly) state.items.filter { it.article } else state.items
+    }
+    val noImage = services.session.noImage()
+    val hideCover = services.session.gameCardNoImage()
+    WatchList {
+        item(key = "identity", contentType = "identity") {
+            WatchCard {
+                ComposeAccountIdentity(state.name, "ID ${route.userId}", state.signature) {
+                    val size = watchDp(42)
+                    ComposeRemoteImage(state.avatar, theme, noImage, size, CircleShape,
+                        "用户头像", Modifier.size(size), fallback = state.name)
+                }
+                if (!state.loading && state.error.isBlank()) Row(Modifier.fillMaxWidth().padding(horizontal = watchDp(4), vertical = watchDp(5))) {
+                    WatchStat("关注", state.follows, Modifier.weight(1f))
+                    WatchStat("粉丝", state.fans, Modifier.weight(1f))
+                    WatchStat("获赞", state.likes, Modifier.weight(1f))
+                }
             }
         }
-        WatchCard {
-            Row(Modifier.fillMaxWidth()) {
-                UserSpaceTab("动态", !articlesOnly, theme, Modifier.weight(1f)) {
-                    articlesOnly = false
-                }
-                UserSpaceTab("投稿", articlesOnly, theme, Modifier.weight(1f)) {
-                    articlesOnly = true
-                }
-            }
+        item(key = "tabs", contentType = "tabs") {
+            WatchTabs("动态", "投稿", !articlesOnly,
+                onFirst = { articlesOnly = false }, onSecond = { articlesOnly = true })
         }
         when {
-            state.loading -> FeedLoading(theme)
-            state.error.isNotBlank() -> WatchEmptyState(state.error)
-            else -> {
-                val filtered = state.items.filter { !articlesOnly || it.article }
-                if (filtered.isEmpty()) WatchEmptyState(if (articlesOnly) "暂无投稿" else "暂无动态")
-                else Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(watchDp(7)),
-                ) {
-                    filtered.forEach { item ->
-                        ComposeFeedCard(
-                            item = item,
-                            theme = theme,
-                            noImage = services.session.noImage(),
-                            onOpen = onOpen,
-                            onAction = null,
-                            showActions = false,
-                            gameCardNoImage = services.session.gameCardNoImage(),
-                        )
-                    }
-                }
+            state.loading -> item { WatchLoading() }
+            state.error.isNotBlank() -> item { WatchErrorState(state.error, { controller.load(route) }) }
+            posts.isEmpty() -> item { WatchEmptyState(if (articlesOnly) "暂无投稿" else "暂无动态") }
+            else -> itemsIndexed(posts, key = { index, item -> "post:$index:${item.id}" },
+                contentType = { _, _ -> "post" }) { _, item ->
+                ComposeFeedCard(item, theme, noImage, onOpen, null, showActions = false,
+                    gameCardNoImage = hideCover)
             }
         }
-    }
-}
-
-@Composable
-private fun UserSpaceTab(
-    text: String,
-    selected: Boolean,
-    theme: ComposeThemeState,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    TextButton(onClick = onClick, modifier = modifier) {
-        Text(text, color = if (selected) theme.text else theme.muted,
-            fontSize = watchSp(WatchType.SECONDARY), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }
 }

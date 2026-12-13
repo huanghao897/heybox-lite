@@ -47,7 +47,7 @@ internal fun ComposeStartupSettingsScreen(
                 title = "开屏文字",
                 value = session.splashText(),
                 hint = SessionStore.DEFAULT_SPLASH_TEXT,
-                icon = R.drawable.il_info,
+                icon = R.drawable.il_type,
             ) { value ->
                 session.setSplashText(value)
                 onSettingsChanged()
@@ -59,7 +59,7 @@ internal fun ComposeStartupSettingsScreen(
                 max = 2600,
                 step = 50,
                 unit = "ms",
-                icon = R.drawable.il_history,
+                icon = R.drawable.il_clock,
             ) { value ->
                 session.setSplashDuration(value)
                 onSettingsChanged()
@@ -93,12 +93,12 @@ internal fun ComposeVideoSettingsScreen(
                 session.setVideoAutoplay(value)
                 onSettingsChanged()
             }
-            WatchSwitchRow("循环播放", loop, R.drawable.il_refresh) { value ->
+            WatchSwitchRow("循环播放", loop, R.drawable.il_repeat) { value ->
                 loop = value
                 session.setVideoLoop(value)
                 onSettingsChanged()
             }
-            WatchSwitchRow("默认静音", muted, R.drawable.il_gif) { value ->
+            WatchSwitchRow("默认静音", muted, R.drawable.il_muted) { value ->
                 muted = value
                 session.setVideoMuted(value)
                 onSettingsChanged()
@@ -107,7 +107,7 @@ internal fun ComposeVideoSettingsScreen(
 
         WatchSectionTitle("手势操作")
         WatchCard {
-            WatchSwitchRow("长按 2 倍速快进", fastForward, R.drawable.il_swipe) { value ->
+            WatchSwitchRow("长按 2 倍速快进", fastForward, R.drawable.il_fast_forward) { value ->
                 fastForward = value
                 session.setVideoLongPressFastForward(value)
                 onSettingsChanged()
@@ -129,7 +129,7 @@ internal fun ComposeVideoSettingsScreen(
 
         WatchSectionTitle("播放失败")
         WatchCard {
-            WatchSwitchRow("失败时使用凉腕播放器", fallback, R.drawable.il_gif) { value ->
+            WatchSwitchRow("失败时使用凉腕播放器", fallback, R.drawable.il_external) { value ->
                 fallback = value
                 session.setVideoExternalFallback(value)
                 onSettingsChanged()

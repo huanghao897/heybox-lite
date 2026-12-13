@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -53,16 +55,17 @@ internal fun ComposeReadingStatsScreen(
 }
 
 @Composable
-private fun ReadingStatsContent(state: ComposeReadingStatsState, onBack: () -> Unit) {
+internal fun ReadingStatsContent(state: ComposeReadingStatsState, onBack: () -> Unit) {
     val theme = LocalHeyboxTheme.current
     val horizontalPadding = watchDp(if (theme.roundScreen) 7 else 8)
-    val postColor = theme.hairline.copy(alpha = if (theme.dark) 0.9f else 0.7f)
+    val postColor = theme.subtle
     WatchPage("阅读时长", onBack) {
         WatchCard {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontalPadding, watchDp(7))) {
                 Text("今天", color = theme.muted, fontSize = watchSp(WatchType.CAPTION), letterSpacing = 0.sp)
                 Text(Format.readingDuration(state.todayMs), color = theme.text,
-                    fontSize = watchSp(WatchType.DISPLAY), fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
+                    fontSize = watchSp(WatchType.DISPLAY), lineHeight = watchLineHeight(WatchType.DISPLAY),
+                    fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
                     modifier = Modifier.padding(top = watchDp(3)))
                 Text("${state.todayDateLabel} · 看过 ${state.todayCount} 篇", color = theme.muted,
                     fontSize = watchSp(WatchType.CAPTION), lineHeight = watchLineHeight(WatchType.CAPTION), letterSpacing = 0.sp,
@@ -75,16 +78,18 @@ private fun ReadingStatsContent(state: ComposeReadingStatsState, onBack: () -> U
                 Row(modifier = Modifier.fillMaxWidth()) {
                     state.weekDays.forEach { day ->
                         Column(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {
+                                contentDescription = "${day.dateStamp}，${Format.readingDuration(day.milliseconds)}"
+                            },
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(
                                 modifier = Modifier.fillMaxWidth().height(watchDp(52)),
                                 contentAlignment = Alignment.BottomCenter,
                             ) {
-                                Box(Modifier.width(watchDp(10))
+                                if (day.milliseconds > 0) Box(Modifier.width(watchDp(9))
                                     .height((watchDp(52) * day.fraction).coerceAtLeast(watchDp(3)))
-                                    .background(if (day.isToday) theme.accent else theme.hairline,
+                                    .background(if (day.isToday) theme.accent else theme.subtle,
                                         RoundedCornerShape(watchDp(WatchRadius.SMALL))))
                             }
                             Text(if (day.isToday) "今" else day.label,
@@ -95,7 +100,7 @@ private fun ReadingStatsContent(state: ComposeReadingStatsState, onBack: () -> U
                         }
                     }
                 }
-                Text("本周 ${Format.readingDuration(state.weekTotalMs)} · 日均 ${Format.readingDuration(state.weekAverageMs)}",
+                Text("合计 ${Format.readingDuration(state.weekTotalMs)} · 日均 ${Format.readingDuration(state.weekAverageMs)}",
                     color = theme.muted, fontSize = watchSp(WatchType.CAPTION), lineHeight = watchLineHeight(WatchType.CAPTION), letterSpacing = 0.sp,
                     modifier = Modifier.padding(top = watchDp(9)))
             }

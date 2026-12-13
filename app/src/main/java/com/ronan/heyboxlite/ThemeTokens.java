@@ -1,6 +1,7 @@
 package com.ronan.heyboxlite;
 
 import android.graphics.Color;
+import androidx.core.graphics.ColorUtils;
 
 final class ThemeTokens {
     final boolean dark;
@@ -24,30 +25,22 @@ final class ThemeTokens {
         this.dark = dark;
         this.primary = primary;
         this.secondary = secondary;
-        if (dark) {
-            background = Color.rgb(10, 10, 11);
-            panel = Color.rgb(22, 22, 24);
-            panelElevated = Color.rgb(38, 38, 42);
-            text = Color.rgb(245, 245, 247);
-            muted = Color.rgb(178, 178, 184);
-            subtle = Color.rgb(132, 132, 139);
-            hairline = Color.rgb(44, 44, 48);
-        } else {
-            background = Color.rgb(243, 243, 245);
-            panel = Color.rgb(255, 255, 255);
-            panelElevated = Color.rgb(234, 235, 239);
-            text = Color.rgb(25, 25, 27);
-            muted = Color.rgb(92, 92, 98);
-            subtle = Color.rgb(110, 110, 116);
-            hairline = Color.rgb(226, 226, 230);
-        }
-        // The untouched default palette used to fall back to grey, which left every
-        // highlight, toggle and selected state colourless. Give it one real accent.
-        accent = defaultPalette ? brandAccent(dark) : secondary;
-        link = dark ? Color.rgb(89, 169, 235) : Color.rgb(0, 103, 173);
+        background = pageBackground(dark);
+        panel = dark ? 0xFF161719 : Color.WHITE;
+        panelElevated = dark ? 0xFF282A2E : 0xFFE9EBEF;
+        text = dark ? 0xFFF5F6F7 : 0xFF151619;
+        muted = dark ? 0xFFBEC1C7 : 0xFF50535A;
+        subtle = dark ? 0xFF9DA1A9 : 0xFF62656E;
+        hairline = dark ? 0xFF34363B : 0xFFDADDE2;
+        accent = defaultPalette ? brandAccent(dark) : readableAccent(secondary, panelElevated, text);
+        link = dark ? 0xFF72BCFF : 0xFF005D9B;
         glassStroke = blend(hairline, text, dark ? 0.06f : 0.04f);
         onPrimary = contrast(primary);
         onAccent = contrast(accent);
+    }
+
+    static int pageBackground(boolean dark) {
+        return dark ? Color.BLACK : 0xFFF2F3F5;
     }
 
     static ThemeTokens of(boolean dark, int primary, int secondary) {
@@ -62,7 +55,16 @@ final class ThemeTokens {
 
     /** Warm brand accent used while no palette has been picked in settings. */
     static int brandAccent(boolean dark) {
-        return dark ? Color.rgb(255, 122, 69) : Color.rgb(194, 65, 12);
+        return dark ? 0xFFFF8954 : 0xFFAC3A08;
+    }
+
+    // The selected swatch stays unchanged in preferences. Only adapt ink for small labels.
+    static int readableAccent(int color, int surface, int ink) {
+        int result = color | 0xFF000000;
+        for (int step = 1; step <= 10 && ColorUtils.calculateContrast(result, surface) < 4.5; step++) {
+            result = blend(color, ink, step / 10f);
+        }
+        return result;
     }
 
     int softAccent() {
@@ -78,19 +80,15 @@ final class ThemeTokens {
     }
 
     int dockSurface() {
-        return dark ? Color.argb(224, 30, 30, 33)
-                : Color.argb(232, 248, 248, 250);
+        return dark ? 0xFF222326 : 0xFFE7E9ED;
     }
 
     int navSelection() {
-        return dark ? Color.argb(36, 255, 255, 255)
-                : Color.argb(22, 0, 0, 0);
+        return dark ? 0x23FFFFFF : 0x20000000;
     }
 
     static int contrast(int color) {
-        int luminance = (Color.red(color) * 299 + Color.green(color) * 587
-                + Color.blue(color) * 114) / 1000;
-        return luminance >= 150 ? Color.BLACK : Color.WHITE;
+        return ColorUtils.calculateLuminance(color) > 0.179 ? Color.BLACK : Color.WHITE;
     }
 
     static int blend(int base, int overlay, float amount) {

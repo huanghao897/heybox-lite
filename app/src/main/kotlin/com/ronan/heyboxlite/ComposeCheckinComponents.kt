@@ -3,7 +3,6 @@ package com.ronan.heyboxlite
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,9 +30,7 @@ internal fun CheckinPanel(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val theme = LocalHeyboxTheme.current
-    val shape = RoundedCornerShape(watchDp(WatchRadius.LARGE))
-    Column(modifier.fillMaxWidth().clip(shape).background(theme.panel), content = content)
+    WatchPanel(modifier, content = content)
 }
 
 @Composable
@@ -81,7 +78,7 @@ internal fun CheckinDangerRow(
             modifier = Modifier.size(watchDp(18)))
         Spacer(Modifier.width(watchDp(9)))
         Text(title, color = foreground, fontSize = watchSp(WatchType.BODY),
-            fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Clip,
+            fontWeight = FontWeight.Medium, lineHeight = watchLineHeight(WatchType.BODY),
             modifier = Modifier.weight(1f))
     }
 }

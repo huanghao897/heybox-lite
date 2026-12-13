@@ -57,6 +57,7 @@ private fun ComposeRouteContent(
                 interactive = active,
                 presentations = presentations,
                 actionRevision = actionRevision,
+                failure = host.feed.error.value,
                 rotaryInput = if (active && previewListState == null) host.feedRotaryInput else null,
             )
         }

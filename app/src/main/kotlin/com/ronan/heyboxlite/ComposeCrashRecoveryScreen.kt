@@ -3,6 +3,7 @@
 package com.ronan.heyboxlite
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -26,11 +27,16 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
@@ -64,17 +70,34 @@ internal fun ComposeCrashRecoveryScreen(
                     .testTag("crash-report"),
                 verticalArrangement = Arrangement.spacedBy(watchDp(5)),
             ) {
-                Text("\u5e94\u7528\u51fa\u73b0\u5f02\u5e38", color = theme.text, fontSize = watchSp(WatchType.TITLE),
-                    fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(), letterSpacing = 0.sp)
+                var expanded by rememberSaveable { mutableStateOf(false) }
+            val toggle = if (state.stack.isEmpty()) Modifier else Modifier
+                .testTag("crash-details")
+                .clickable(role = Role.Button, onClickLabel = if (expanded) "收起错误详情" else "展开错误详情") {
+                    expanded = !expanded
+                }
+                .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
+            Column(Modifier.fillMaxWidth().then(toggle).heightIn(min = WatchTouchTarget),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(watchDp(2))) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(watchDp(3))) {
+                    Text("应用出现异常", color = theme.text, fontSize = watchSp(WatchType.SUBTITLE),
+                        lineHeight = watchLineHeight(WatchType.SUBTITLE), fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                    if (state.stack.isNotEmpty()) {
+                        Icon(painterResource(if (expanded) R.drawable.ic_collapse else R.drawable.ic_expand),
+                            null, tint = theme.muted, modifier = Modifier.size(watchDp(WatchIcon.SMALL)))
+                    }
+                }
                 Text(state.summary, color = theme.muted, fontSize = watchSp(WatchType.CAPTION),
-                    textAlign = TextAlign.Center, letterSpacing = 0.sp,
+                    lineHeight = watchLineHeight(WatchType.CAPTION), textAlign = TextAlign.Center,
                     maxLines = 3, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().testTag("crash-summary"))
-                if (state.stack.isNotEmpty()) {
+            }
+            if (expanded && state.stack.isNotEmpty()) {
                     Text(state.stack, color = theme.muted, fontSize = watchSp(WatchType.CAPTION),
-                        fontFamily = FontFamily.Monospace, letterSpacing = 0.sp,
+                        fontFamily = FontFamily.Monospace, lineHeight = watchLineHeight(WatchType.CAPTION), letterSpacing = 0.sp,
                         modifier = Modifier.fillMaxWidth().testTag("crash-stack"))
                 }
             }
@@ -97,11 +120,11 @@ internal fun ComposeCrashRecoveryScreen(
                         IconButton(
                             onClick = onSave,
                             enabled = !state.saving,
-                            modifier = Modifier.size(watchDp(38).coerceAtLeast(32.dp))
-                                .clip(RoundedCornerShape(watchDp(WatchRadius.MEDIUM))).background(theme.panel)
+                            modifier = Modifier.size(watchTouchDp(38))
+                                .clip(RoundedCornerShape(50)).background(theme.panel)
                                 .testTag("crash-save").semantics { stateDescription = state.status },
                         ) {
-                            Icon(painterResource(R.drawable.il_scroll),
+                            Icon(painterResource(R.drawable.il_file_down),
                                 contentDescription = "\u4fdd\u5b58\u5b8c\u6574\u65e5\u5fd7",
                                 tint = if (state.saving) theme.subtle else theme.text,
                                 modifier = Modifier.size(watchDp(WatchIcon.LARGE)))
@@ -124,8 +147,8 @@ private fun CrashRecoveryButton(
     val theme = LocalHeyboxTheme.current
     Button(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().heightIn(min = watchDp(38).coerceAtLeast(32.dp)).testTag(tag),
-        shape = RoundedCornerShape(watchDp(WatchRadius.MEDIUM)),
+        modifier = modifier.fillMaxWidth().heightIn(min = watchTouchDp(38)).testTag(tag),
+        shape = RoundedCornerShape(50),
         colors = ButtonDefaults.buttonColors(
             containerColor = if (primary) theme.accent else theme.panel,
             contentColor = if (primary) theme.onAccent else theme.text,

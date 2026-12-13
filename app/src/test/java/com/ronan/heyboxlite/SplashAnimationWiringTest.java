@@ -26,10 +26,13 @@ public class SplashAnimationWiringTest {
 
     @Test
     public void mainActivityInitialWindowMatchesThemeSurface() throws Exception {
-        String source = readMain("MainActivity.java");
+        String pageBackground = "ThemeTokens.pageBackground(session.darkMode())";
 
-        assertTrue(source.contains("getWindow().setBackgroundDrawable"));
-        assertTrue(source.contains("Color.rgb(244, 244, 246)"));
+        assertTrue(readMain("MainActivity.java").contains(
+                "getWindow().setBackgroundDrawable(new ColorDrawable(" + pageBackground + "))"));
+        assertTrue(readMain("SplashActivity.java").contains("int background = " + pageBackground));
+        assertTrue(readMain("SplashSceneView.java").contains(
+                "setBackgroundColor(ThemeTokens.pageBackground(dark))"));
     }
 
     @Test

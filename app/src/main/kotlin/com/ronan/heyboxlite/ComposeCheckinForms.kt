@@ -1,21 +1,14 @@
 package com.ronan.heyboxlite
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -34,7 +26,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -78,33 +69,14 @@ internal fun ComposeCheckinTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     focusRequester: FocusRequester? = null,
 ) {
-    val theme = LocalHeyboxTheme.current
-    val fieldStyle = TextStyle(color = theme.text, fontSize = watchSp(WatchType.SECONDARY), letterSpacing = 0.sp)
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
+    WatchInput(
+        value = value, onValueChange = onValueChange, label = placeholder, hint = placeholder,
         enabled = enabled,
-        singleLine = true,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = watchDp(40))
-            .testTag("checkin-field-$placeholder")
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .background(theme.panelElevated, RoundedCornerShape(watchDp(WatchRadius.MEDIUM)))
-            .padding(horizontal = watchDp(10), vertical = watchDp(9)),
-        textStyle = fieldStyle,
+        modifier = modifier.testTag("checkin-field-$placeholder")
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
+        textStyle = TextStyle(fontSize = watchSp(WatchType.SECONDARY), lineHeight = watchLineHeight(WatchType.SECONDARY)),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        visualTransformation = if (password) PasswordVisualTransformation()
-        else VisualTransformation.None,
-        decorationBox = { field ->
-            Box(contentAlignment = Alignment.CenterStart) {
-                if (value.isEmpty()) {
-                    Text(placeholder, style = fieldStyle.copy(color = theme.subtle),
-                        maxLines = 3)
-                }
-                field()
-            }
-        },
+        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
     )
 }
 
@@ -138,47 +110,7 @@ internal fun ComposeCheckinModeSelector(
     onFirst: () -> Unit,
     onSecond: () -> Unit,
 ) {
-    val theme = LocalHeyboxTheme.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(watchDp(1), theme.hairline, RoundedCornerShape(watchDp(WatchRadius.MEDIUM)))
-            .background(theme.panelElevated, RoundedCornerShape(watchDp(WatchRadius.MEDIUM)))
-            .padding(watchDp(3)),
-        horizontalArrangement = Arrangement.spacedBy(watchDp(3)),
-    ) {
-        ComposeCheckinModeItem(first, firstSelected, enabled, onFirst)
-        ComposeCheckinModeItem(second, !firstSelected, enabled, onSecond)
-    }
-}
-
-@Composable
-private fun RowScope.ComposeCheckinModeItem(
-    text: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val theme = LocalHeyboxTheme.current
-    Box(
-        modifier = Modifier
-            .weight(1f)
-            .height(watchDp(34))
-            .background(
-                if (selected) theme.panel else Color.Transparent,
-                RoundedCornerShape(watchDp(WatchRadius.SMALL)),
-            )
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text,
-            color = if (enabled) theme.text else theme.subtle,
-            fontSize = watchSp(WatchType.CAPTION),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    WatchTabs(first, second, firstSelected, onFirst, onSecond, enabled = enabled)
 }
 
 @Composable
@@ -435,7 +367,7 @@ internal fun ComposeCheckinStatusText(message: String, kind: ComposeCheckinStatu
     Text(
         message,
         color = when (kind) {
-            ComposeCheckinStatusKind.ERROR -> theme.muted
+            ComposeCheckinStatusKind.ERROR -> theme.danger
             ComposeCheckinStatusKind.ACCENT -> theme.accent
             else -> theme.muted
         },

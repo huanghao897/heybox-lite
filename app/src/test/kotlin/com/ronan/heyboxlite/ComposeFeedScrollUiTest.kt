@@ -14,10 +14,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -44,6 +47,40 @@ class ComposeFeedScrollUiTest {
     @After fun cleanUp() {
         api?.close()
         EmojiRenderer.clear()
+    }
+
+    @Test fun loadFailuresRetainPostsAndOnlyRetryTheFailedOperation() {
+        val services = services()
+        val posts = mutableStateOf<List<FeedItem>>(emptyList())
+        val failure = mutableStateOf(ComposeFeedFailure(true, "internal server message"))
+        var firstPage = 0
+        var nextPage = 0
+        compose.setContent {
+            ComposeFeedScreen(posts.value, false, false, false, services,
+                {}, { firstPage++ }, { nextPage++ }, {}, { _, _ -> }, failure = failure.value)
+        }
+        compose.onNodeWithText("内容加载失败").assertExists()
+        compose.onNodeWithText("暂无内容").assertDoesNotExist()
+        compose.onNodeWithText("internal server message").assertDoesNotExist()
+        compose.onNodeWithText("重试").performClick()
+        compose.runOnIdle {
+            assertEquals(1, firstPage)
+            posts.value = listOf(FeedItem.from(JSONObject().put("linkid", "1").put("title", "缓存帖子")))
+        }
+        compose.onNodeWithText("缓存帖子").assertExists()
+        compose.onNodeWithText("刷新失败").assertExists()
+        compose.onNodeWithText("重试").performClick()
+        compose.runOnIdle {
+            assertEquals(2, firstPage)
+            failure.value = ComposeFeedFailure(false, "offline")
+        }
+        compose.onNodeWithText("下一页加载失败").performScrollTo()
+        compose.runOnIdle { assertEquals(0, nextPage) }
+        compose.onNodeWithText("重试").performClick()
+        compose.runOnIdle {
+            assertEquals(1, nextPage)
+            assertEquals(2, firstPage)
+        }
     }
 
     @Test
@@ -105,7 +142,7 @@ class ComposeFeedScrollUiTest {
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
             assertTrue("The Feed must draw text after repeated reuse", pixels.any {
-                it == android.graphics.Color.rgb(245, 245, 247)
+                it == theme.value.text.toArgb()
             })
             bitmap.recycle()
         }

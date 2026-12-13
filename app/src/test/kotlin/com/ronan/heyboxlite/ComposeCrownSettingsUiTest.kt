@@ -116,8 +116,10 @@ class ComposeCrownSettingsUiTest {
             }
         }
         assertSlidersAtMaximum()
-        compose.onNode(slider).performScrollTo()
-            .performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(150f)) }
+        val control = compose.onNode(slider).performScrollTo()
+        val bounds = control.fetchSemanticsNode().boundsInRoot
+        assertTrue("Slider hit area too small: $bounds", bounds.height >= WatchTouchTarget.value)
+        control.performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(150f)) }
 
         compose.onNodeWithText("150%").assertExists()
         compose.runOnIdle { assertEquals(150, services.session.crownScrollSpeed()) }

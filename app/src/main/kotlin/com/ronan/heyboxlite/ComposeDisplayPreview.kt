@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -154,21 +153,6 @@ private fun PreviewMetric(
 @Preview(showBackground = true, widthDp = 192, heightDp = 192)
 @Composable
 private fun DisplayPreviewRoundPreview() {
-    val state = ComposeThemeState(
-        dark = true,
-        background = Color(0xFF0B0B0C),
-        panel = Color(0xFF19191B),
-        panelElevated = Color(0xFF202023),
-        text = Color(0xFFF5F5F7),
-        muted = Color(0xFFA5A5AA),
-        subtle = Color(0xFF747479),
-        hairline = Color(0xFF2B2B2E),
-        accent = Color(0xFFC4C6C9),
-        link = Color(0xFF59A9EB),
-        onAccent = Color.Black,
-        uiScale = 0.82f,
-        textScale = 1f,
-        roundScreen = true,
-    )
+    val state = composePreviewTheme(roundScreen = true)
     HeyboxComposeTheme(state) { DisplayPreviewScreen(state) }
 }

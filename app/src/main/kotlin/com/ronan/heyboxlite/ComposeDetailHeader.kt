@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
@@ -68,9 +69,15 @@ internal fun ComposeDetailHeader(
     val meta = if (createdAt > 0L) Format.relativeTime(createdAt) else ""
     Column(verticalArrangement = Arrangement.spacedBy(8.dp * theme.uiScale)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val width = maxWidth / WATCH_CONTENT_RATIO
+            val top = watchHeaderTop(width, theme) + watchDp(8)
+            val inset = if (theme.roundScreen)
+                (watchChordInset(width, top) + 2.dp - watchPageHorizontal(width, theme)).coerceAtLeast(0.dp)
+                else 0.dp
             ComposeInlineText(content.title, theme.dark, theme.text, theme.link,
-                modifier = Modifier.padding(horizontal = watchLeadingHeadingHorizontal(maxWidth, theme)),
-                fontSize = WatchType.TITLE.sp * theme.textScale, lineHeight = 23.sp * theme.textScale,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = inset),
+                textAlign = if (theme.roundScreen) TextAlign.Center else TextAlign.Start,
+                fontSize = WatchType.TITLE.sp * theme.textScale, lineHeight = watchLineHeight(WatchType.TITLE),
                 fontWeight = FontWeight.SemiBold)
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {

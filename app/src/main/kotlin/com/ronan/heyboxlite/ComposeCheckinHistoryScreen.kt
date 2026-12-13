@@ -1,6 +1,5 @@
 package com.ronan.heyboxlite
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -36,12 +35,12 @@ internal fun ComposeCheckinHistoryScreen(
         val entries = state.history?.entries.orEmpty()
         when {
             entries.isNotEmpty() -> entries.forEach { entry ->
-                CheckinPanel(Modifier.clickable { onOpen(entry) }) {
+                WatchPanel(onClick = { onOpen(entry) }) {
                     CheckinRecordSummary(entry, showChevron = true)
                 }
             }
-            state.historyLoading -> WatchEmptyState("正在同步签到记录")
-            state.historyError.isEmpty() -> WatchEmptyState("暂无签到记录")
+            state.historyLoading -> WatchLoading(label = "正在同步签到记录")
+            state.historyError.isEmpty() -> WatchEmptyState("暂无签到记录", icon = R.drawable.il_history)
         }
     }
 }

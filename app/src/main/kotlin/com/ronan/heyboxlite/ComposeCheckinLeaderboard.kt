@@ -1,16 +1,9 @@
 package com.ronan.heyboxlite
 
-import android.graphics.Bitmap
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -22,22 +15,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 
 internal data class ComposeCheckinLeaderboardState(
     val loading: Boolean = false,
     val errorMessage: String = "",
     val data: CheckinLeaderboard.Data? = null,
-    val avatars: Map<String, Bitmap> = emptyMap(),
 )
 
 internal class ComposeCheckinLeaderboardController(
-    private val services: ComposeServices,
     private val coordinator: CheckinCenterCoordinator,
 ) {
     var uiState by mutableStateOf(ComposeCheckinLeaderboardState())
@@ -66,7 +58,6 @@ internal class ComposeCheckinLeaderboardController(
             override fun onSuccess(value: CheckinLeaderboard.Data) {
                 if (closed || request != generation) return
                 uiState = uiState.copy(loading = false, errorMessage = "", data = value)
-                loadAvatars(value, request)
             }
 
             override fun onError(error: CheckinCenterClient.ApiError) {
@@ -77,19 +68,6 @@ internal class ComposeCheckinLeaderboardController(
                 )
             }
         })
-    }
-
-    private fun loadAvatars(value: CheckinLeaderboard.Data, request: Int) {
-        if (services.session.noImage()) return
-        val target = (64f * services.activity.resources.displayMetrics.density).toInt()
-        value.checkin.forEach { entry ->
-            val url = entry.avatarUrl
-            if (url.isEmpty() || uiState.avatars.containsKey(url)) return@forEach
-            ImageLoader.load(url, target) { bitmap ->
-                if (closed || request != generation || bitmap == null) return@load
-                uiState = uiState.copy(avatars = uiState.avatars + (url to bitmap))
-            }
-        }
     }
 }
 
@@ -105,13 +83,14 @@ internal fun ComposeCheckinLeaderboardScreen(
             return@HeyboxComposeTheme
         }
         val controller = remember(coordinator) {
-            ComposeCheckinLeaderboardController(services, coordinator)
+            ComposeCheckinLeaderboardController(coordinator)
         }
         DisposableEffect(controller) {
             controller.start()
             onDispose { controller.close() }
         }
-        ComposeCheckinLeaderboardContent(controller.uiState, onBack, controller::refresh)
+        ComposeCheckinLeaderboardContent(controller.uiState, onBack, controller::refresh,
+            noImage = services.session.noImage())
     }
 }
 
@@ -120,53 +99,30 @@ internal fun ComposeCheckinLeaderboardContent(
     state: ComposeCheckinLeaderboardState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    noImage: Boolean = false,
+    imageLoader: ComposeImageLoader = ExistingComposeImageLoader,
 ) {
-    WatchPage("连续签到排行榜", onBack) {
-        when {
-            state.loading -> WatchCard(highlighted = true) {
-                Text("正在加载", color = LocalHeyboxTheme.current.text,
-                    fontSize = watchSp(WatchType.SUBTITLE), fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(watchDp(4)))
-                Text("正在读取排行榜", color = LocalHeyboxTheme.current.muted, fontSize = watchSp(WatchType.SECONDARY))
+    val entries = state.data?.checkin.orEmpty()
+    val theme = LocalHeyboxTheme.current
+    val width = LocalConfiguration.current.screenWidthDp.dp
+    val stacked = width - watchPageHorizontal(width, theme) * 2 < 145.dp * theme.textScale * LocalDensity.current.fontScale
+    when {
+        state.loading -> WatchLoading(Modifier.testTag("watch-page-content"), label = "正在读取排行榜", fill = true)
+        state.errorMessage.isNotEmpty() -> WatchErrorState(state.errorMessage, onRetry, Modifier.testTag("watch-page-content"),
+            retryLabel = "重新加载", fill = true)
+        else -> WatchList(spacing = watchDp(2)) {
+            item(key = "leaderboard-title", contentType = "heading") {
+                val inset = maxOf(watchDp(6), watchLeadingHeadingHorizontal(width * WATCH_CONTENT_RATIO, theme))
+                WatchLabelValue(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = watchDp(3)), title = {
+                    Text("连续签到", color = theme.text, fontSize = watchSp(WatchType.SUBTITLE),
+                        lineHeight = watchLineHeight(WatchType.SUBTITLE), fontWeight = FontWeight.SemiBold)
+                }, value = {
+                    Text("${entries.size} 人", color = theme.muted, fontSize = watchSp(WatchType.CAPTION))
+                })
             }
-            state.errorMessage.isNotEmpty() -> WatchCard(highlighted = true) {
-                Text("暂时无法加载", color = LocalHeyboxTheme.current.text,
-                    fontSize = watchSp(WatchType.SUBTITLE), fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(watchDp(4)))
-                Text(state.errorMessage, color = LocalHeyboxTheme.current.muted,
-                    fontSize = watchSp(WatchType.SECONDARY), maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Spacer(modifier = Modifier.height(watchDp(7)))
-                ComposeCheckinQuietButton("重新加载", onClick = onRetry)
-            }
-            state.data != null -> {
-                ComposeCheckinBoardCard(state)
-            }
-            else -> WatchEmptyState("暂无数据")
-        }
-    }
-}
-
-@Composable
-private fun ComposeCheckinBoardCard(state: ComposeCheckinLeaderboardState) {
-    val data = state.data ?: return
-    val entries = data.checkin
-    WatchCard {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("连续签到", color = LocalHeyboxTheme.current.text, fontSize = watchSp(WatchType.SUBTITLE),
-                fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text("${entries.size} 人", color = LocalHeyboxTheme.current.muted,
-                fontSize = watchSp(WatchType.CAPTION))
-        }
-        Text("按连续签到天数排序", color = LocalHeyboxTheme.current.muted,
-            fontSize = watchSp(WatchType.CAPTION), modifier = Modifier.padding(top = watchDp(2)))
-        if (entries.isEmpty()) {
-            WatchEmptyState("暂无数据")
-        } else {
-            entries.forEachIndexed { index, entry ->
-                if (index > 0) {
-                    Spacer(modifier = Modifier.height(watchDp(1)))
-                }
-                ComposeCheckinLeaderboardRow(entry, state.avatars[entry.avatarUrl])
+            if (entries.isEmpty()) item { WatchEmptyState("暂无数据", icon = R.drawable.il_leaderboard) }
+            items(entries.size, contentType = { "ranking" }) { index ->
+                ComposeCheckinLeaderboardRow(entries[index], noImage, imageLoader, stacked)
             }
         }
     }
@@ -175,60 +131,27 @@ private fun ComposeCheckinBoardCard(state: ComposeCheckinLeaderboardState) {
 @Composable
 private fun ComposeCheckinLeaderboardRow(
     entry: CheckinLeaderboard.Entry,
-    avatar: Bitmap?,
+    noImage: Boolean,
+    imageLoader: ComposeImageLoader,
+    stacked: Boolean,
 ) {
     val theme = LocalHeyboxTheme.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = watchDp(5)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            entry.rank.toString(),
-            color = if (entry.rank <= 3) theme.accent else theme.muted,
-            fontSize = watchSp(WatchType.SECONDARY),
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.width(watchDp(23)),
-        )
-        Box(
-            modifier = Modifier
-                .size(watchDp(28))
-                .clip(CircleShape)
-                .background(theme.panelElevated),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (avatar != null) {
-                Image(
-                    bitmap = avatar.asImageBitmap(),
-                    contentDescription = "${entry.displayName}头像",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(watchDp(28)).clip(CircleShape),
-                )
-            } else {
-                Text(entry.initial, color = theme.text, fontSize = watchSp(WatchType.CAPTION),
-                    fontWeight = FontWeight.Bold, maxLines = 1)
-            }
-        }
-        Spacer(modifier = Modifier.width(watchDp(7)))
-        Text(
-            entry.displayName,
-            color = theme.text,
-            fontSize = watchSp(WatchType.SECONDARY),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(modifier = Modifier.width(watchDp(5)))
-        Text(
-            entry.valueLabel,
-            color = theme.text,
-            fontSize = watchSp(WatchType.CAPTION),
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(min = watchDp(50), max = watchDp(96)),
-        )
+    val avatarSize = watchDp(28)
+    Row(Modifier.fillMaxWidth().padding(vertical = watchDp(5)), verticalAlignment = Alignment.CenterVertically) {
+        Text(entry.rank.toString(), color = if (entry.rank <= 3) theme.accent else theme.muted,
+            fontSize = watchSp(WatchType.SECONDARY), fontWeight = FontWeight.SemiBold,
+            lineHeight = watchLineHeight(WatchType.SECONDARY),
+            modifier = Modifier.widthIn(min = watchDp(22)).padding(end = watchDp(3)))
+        ComposeRemoteImage(entry.avatarUrl, theme, noImage, avatarSize, CircleShape,
+            "${entry.displayName}头像", loader = imageLoader, fallback = entry.initial)
+        WatchLabelValue(Modifier.weight(1f).padding(horizontal = watchDp(6)), stackValue = stacked, title = {
+            Text(entry.displayName, color = theme.text, fontSize = watchSp(WatchType.BODY),
+                lineHeight = watchLineHeight(WatchType.BODY), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }, value = {
+            Text(entry.valueLabel, color = if (entry.rank <= 3) theme.accent else theme.muted,
+                fontSize = watchSp(WatchType.SECONDARY), lineHeight = watchLineHeight(WatchType.SECONDARY),
+                fontWeight = FontWeight.SemiBold)
+        })
     }
 }
 

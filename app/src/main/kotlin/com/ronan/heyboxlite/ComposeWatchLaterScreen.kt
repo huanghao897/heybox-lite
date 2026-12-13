@@ -28,12 +28,13 @@ internal fun ComposeWatchLaterScreen(
     val theme = services.theme
     ObserveSavedRotary(listState, services)
     SavedPage("稍后看", theme, onBack) {
-        if (state.error.isNotBlank()) SavedLoadError(state.error, state.entries.isNotEmpty(), onRetry)
+        if (state.entries.isNotEmpty() && state.error.isNotBlank()) SavedLoadError(state.error, true, onRetry)
         when {
             state.entries.isEmpty() && state.loading -> FeedLoading(theme)
-            state.entries.isEmpty() -> SavedEmpty(if (state.error.isBlank()) "暂无内容" else "读取失败", theme)
+            state.entries.isEmpty() && state.error.isNotBlank() -> SavedError("读取失败", onRetry)
+            state.entries.isEmpty() -> SavedEmpty("暂无内容", R.drawable.il_clock)
             else -> LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(bottom = watchListEndPadding()),
+                contentPadding = PaddingValues(top = watchContentTop(), bottom = watchListEndPadding()),
                 verticalArrangement = Arrangement.spacedBy(watchDp(7))) {
                 items(state.entries, key = { it.item.id }) { entry ->
                     Column(Modifier.fillMaxWidth()) {

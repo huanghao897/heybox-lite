@@ -9,14 +9,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,9 +30,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -73,77 +72,56 @@ internal fun ComposeFeedCard(
     val description = content.description
     // Plain posts are the default and carry no label; only the exceptions are tagged.
     val label = composeContentTypeLabel(item.video, item.article, item.pinned)
-    // Surfaces are separated by tone (panel over background), not by an outline on
-    // every card; borders stay reserved for controls that need their edge visible.
+    val screen = LocalConfiguration.current.screenWidthDp.dp
+    val fontScale = theme.textScale * LocalDensity.current.fontScale
+    val compact = theme.roundScreen || screen < 210.dp * fontScale
+    val cover = !noImage && item.image.isNotBlank()
+    val coverWidth = (if (compact) 62 else 76).dp * scale
+    val stacked = compact && cover
     Column(
         modifier = modifier.fillMaxWidth().clip(shape).background(theme.panel)
             .clickable { onOpen(item) }
-            .padding(horizontal = (if (theme.roundScreen) 10 else 12).dp * scale,
-                vertical = (if (theme.roundScreen) 9 else 10).dp * scale),
+            .padding(start = (if (compact) 10 else 12).dp * scale,
+                end = (if (compact) 10 else 12).dp * scale,
+                top = (if (compact) 8 else 10).dp * scale,
+                bottom = (if (showActions) 2 else 9).dp * scale),
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            // Keep the avatar bounded even before the async image loader has a bitmap.
-            // Without an explicit size AndroidView can measure to the source bitmap size.
-            ComposeRemoteImage(
-                item.authorAvatar,
-                theme,
-                noImage,
-                (28 * scale).dp,
-                CircleShape,
-                "作者头像",
-                modifier = Modifier.size((28 * scale).dp),
-                loader = imageLoader,
+        FeedByline(item, label, theme, noImage, imageLoader)
+        val titleBlock: @Composable () -> Unit = {
+            ComposeFeedText(
+                source = title, rich = content.richTitle, theme = theme, color = theme.text,
+                fontSize = (WatchType.SUBTITLE * theme.textScale).sp,
+                lineHeight = (WatchType.lineHeight(WatchType.SUBTITLE) * theme.textScale).sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = if (compact && fontScale > 1.1f) 3 else 2,
             )
-            Column(modifier = Modifier.weight(1f).padding(start = (8 * scale).dp)) {
-                Text(text = item.author.ifEmpty { "小黑盒社区" }, color = theme.text,
-                    fontSize = (WatchType.SECONDARY * theme.textScale).sp, fontWeight = FontWeight.Medium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (item.createdAt > 0L) {
-                    Text(text = Format.relativeTime(item.createdAt), color = theme.subtle,
-                        fontSize = (WatchType.CAPTION * theme.textScale).sp, maxLines = 1)
-                }
-            }
-            if (label.isNotEmpty()) ComposePill(label, theme, item.pinned)
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = (8 * scale).dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                ComposeFeedText(
-                    source = title,
-                    rich = content.richTitle,
-                    theme = theme,
-                    color = theme.text,
-                    fontSize = (WatchType.SUBTITLE * theme.textScale).sp,
-                    lineHeight = (20 * theme.textScale).sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
+        Spacer(Modifier.size(6.dp * scale))
+        if (stacked) titleBlock()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                if (!stacked) titleBlock()
+                if (description.isNotEmpty()) ComposeFeedText(
+                    source = description, rich = content.richDescription,
+                    theme = theme, color = theme.muted,
+                    fontSize = (WatchType.SECONDARY * theme.textScale).sp,
+                    lineHeight = (WatchType.lineHeight(WatchType.SECONDARY) * theme.textScale).sp,
+                    maxLines = if (theme.roundScreen && !cover) 1 else 2,
+                    modifier = Modifier.padding(top = 3.dp * scale),
                 )
-                if (description.isNotEmpty()) {
-                    ComposeFeedText(source = description, rich = content.richDescription,
-                        theme = theme, color = theme.muted,
-                        fontSize = (WatchType.SECONDARY * theme.textScale).sp,
-                        lineHeight = (16 * theme.textScale).sp,
-                        maxLines = if (theme.roundScreen) 1 else 2,
-                        modifier = Modifier.padding(top = (4 * scale).dp))
-                }
             }
-            if (!noImage && item.image.isNotEmpty()) {
+            if (cover) {
+                val fullWidth = stacked && description.isEmpty()
                 ComposeRemoteImage(
-                    url = item.image,
-                    theme = theme,
-                    noImage = false,
-                    targetDp = (if (theme.roundScreen) 68 else 84).dp * scale,
+                    url = item.image, theme = theme, noImage = false,
+                    targetDp = if (fullWidth) screen else coverWidth,
                     shape = RoundedCornerShape((WatchRadius.SMALL * scale).dp),
                     contentDescription = "内容图片",
-                    modifier = Modifier.padding(start = (8 * scale).dp).size(
-                        (if (theme.roundScreen) 68 else 84).dp * scale,
-                        (if (theme.roundScreen) 52 else 60).dp * scale,
-                    ),
-                    loader = imageLoader,
-                    dataSaver = dataSaver,
-                    onClick = { onOpen(item) },
+                    modifier = Modifier.padding(start = if (fullWidth) 0.dp else 7.dp * scale,
+                        top = if (stacked) 5.dp * scale else 0.dp).then(
+                            if (fullWidth) Modifier.fillMaxWidth().height(66.dp * scale)
+                            else Modifier.size(coverWidth, (if (compact) 46 else 57).dp * scale)),
+                    loader = imageLoader, dataSaver = dataSaver, onClick = { onOpen(item) },
                 )
             }
         }
@@ -152,6 +130,48 @@ internal fun ComposeFeedCard(
             ComposeFeedCardActions(item, actions, favorite, cached, theme, noImage, imageLoader,
                 showSecondaryActions, onAction)
         }
+    }
+}
+
+@Composable
+private fun FeedByline(
+    item: FeedItem,
+    label: String,
+    theme: ComposeThemeState,
+    noImage: Boolean,
+    imageLoader: ComposeImageLoader,
+) {
+    val scale = theme.uiScale
+    val avatar = (22 * scale).dp.coerceAtLeast(16.dp)
+    val author = item.author.ifBlank { "小黑盒社区" }
+    val time = if (item.createdAt > 0L) Format.relativeTime(item.createdAt) else ""
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        ComposeRemoteImage(item.authorAvatar, theme, noImage, avatar, CircleShape, "作者头像",
+            modifier = Modifier.size(avatar), loader = imageLoader, fallback = author)
+        val minimumAuthor = watchSp(WatchType.SECONDARY)
+        Layout(modifier = Modifier.weight(1f).padding(horizontal = 6.dp * scale), content = {
+            Text(author, color = theme.muted,
+                fontSize = watchSp(WatchType.SECONDARY), lineHeight = watchLineHeight(WatchType.SECONDARY),
+                fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (time.isNotEmpty()) Text(time,
+                color = theme.subtle, fontSize = watchSp(WatchType.CAPTION),
+                lineHeight = watchLineHeight(WatchType.CAPTION), maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+        }) { children, bounds ->
+            val loose = bounds.copy(minWidth = 0, minHeight = 0)
+            val timeLabel = children.getOrNull(1)?.measure(loose)
+            val gap = (5 * scale).dp.roundToPx()
+            val space = bounds.maxWidth - (timeLabel?.width ?: 0) - gap
+            val stack = timeLabel != null && space < minimumAuthor.roundToPx() * 4
+            val name = children.first().measure(if (stack || timeLabel == null) loose else loose.copy(maxWidth = space))
+            val h = if (stack) name.height + (timeLabel?.height ?: 0) else maxOf(name.height, timeLabel?.height ?: 0)
+            layout(bounds.maxWidth, h) {
+                name.placeRelative(0, if (stack) 0 else (h - name.height) / 2)
+                if (timeLabel != null) timeLabel.placeRelative(if (stack) 0 else name.width + gap,
+                    if (stack) name.height else (h - timeLabel.height) / 2)
+            }
+        }
+        if (label.isNotEmpty()) ComposePill(label, theme, accent = true)
     }
 }
 
@@ -182,6 +202,7 @@ internal fun ComposeRemoteImage(
     modifier: Modifier = Modifier.size(targetDp),
     loader: ComposeImageLoader = ExistingComposeImageLoader,
     dataSaver: Boolean = false,
+    fallback: String = "",
     onClick: (() -> Unit)? = null,
 ) {
     val targetPx = with(LocalDensity.current) { targetDp.toPx().toInt().coerceAtLeast(1) }
@@ -214,6 +235,9 @@ internal fun ComposeRemoteImage(
         } else if (image != null) {
             Image(image, contentDescription, Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop)
+        } else if (fallback.isNotBlank()) {
+            Text(fallback.substring(0, fallback.offsetByCodePoints(0, 1)), color = theme.muted,
+                fontSize = (WatchType.CAPTION * theme.textScale).sp, maxLines = 1)
         }
     }
 }
@@ -225,7 +249,7 @@ internal fun ComposePill(text: String, theme: ComposeThemeState, accent: Boolean
         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
         fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.clip(RoundedCornerShape(50))
-            .background(theme.panelElevated)
+            .background(if (accent) theme.accentSurface else theme.panelElevated)
             .padding(horizontal = (6 * theme.uiScale).dp, vertical = (1 * theme.uiScale).dp))
 }
 
@@ -237,12 +261,10 @@ private fun ComposeGameCard(content: ComposeGameCardPresentation?, theme: Compos
     Row(
         modifier = Modifier.fillMaxWidth()
             .padding(top = (7 * theme.uiScale).dp)
-            .clip(RoundedCornerShape((WatchRadius.MEDIUM * theme.uiScale).dp))
-            .background(theme.panelElevated)
-            .padding((9 * theme.uiScale).dp),
+            .padding(vertical = (3 * theme.uiScale).dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (content.coverUrl.isNotEmpty()) {
+        if (!noImage && content.coverUrl.isNotEmpty()) {
             ComposeRemoteImage(content.coverUrl, theme, noImage, (42 * theme.uiScale).dp,
                 RoundedCornerShape((WatchRadius.SMALL * theme.uiScale).dp), "游戏封面",
                 Modifier.size((42 * theme.uiScale).dp), loader = imageLoader,
@@ -257,35 +279,6 @@ private fun ComposeGameCard(content: ComposeGameCardPresentation?, theme: Compos
                 fontSize = (WatchType.CAPTION * theme.textScale).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = (2 * theme.uiScale).dp))
         }
-    }
-}
-
-@Composable
-internal fun FeedToolbar(
-    theme: ComposeThemeState,
-    onSearch: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .padding(top = (5 * theme.uiScale).dp)
-            .heightIn(min = maxOf((36 * theme.uiScale).dp, WatchTouchTarget))
-            .clip(RoundedCornerShape((WatchRadius.MEDIUM * theme.uiScale).dp))
-            .background(theme.panel)
-            .clickable(onClick = onSearch)
-            .padding(horizontal = (9 * theme.uiScale).dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(androidx.compose.ui.res.painterResource(R.drawable.il_search),
-            contentDescription = "搜索", tint = theme.muted,
-            modifier = Modifier.size((WatchIcon.MEDIUM * theme.uiScale).dp))
-        Text(
-            text = "搜索帖子、作者或关键词",
-            color = theme.muted,
-            fontSize = (WatchType.SECONDARY * theme.textScale).sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = (5 * theme.uiScale).dp),
-        )
     }
 }
 

@@ -45,7 +45,7 @@ internal fun WatchActionButton(
             onClick = onClick,
             enabled = enabled,
             modifier = modifier
-                .widthIn(min = maxOf((48 * scale).dp, WatchTouchTarget))
+                .widthIn(min = maxOf((48 * scale).dp, 52.dp))
                 .heightIn(min = maxOf(((if (primary) 40 else 36) * scale).dp, WatchTouchTarget)),
             shape = RoundedCornerShape(50),
             border = if (primary) null else BorderStroke(1.dp,
@@ -67,7 +67,8 @@ internal fun WatchActionButton(
             }
             Text(text, fontSize = (fontSize * theme.textScale).sp,
                 lineHeight = (WatchType.lineHeight(fontSize) * theme.textScale).sp,
-                fontWeight = FontWeight.Medium, letterSpacing = 0.sp, textAlign = TextAlign.Center)
+                fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Medium,
+                letterSpacing = 0.sp, textAlign = TextAlign.Center)
         }
     }
 }

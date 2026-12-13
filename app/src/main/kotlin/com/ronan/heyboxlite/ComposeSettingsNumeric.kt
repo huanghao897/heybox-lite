@@ -2,7 +2,13 @@
 
 package com.ronan.heyboxlite
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,11 +16,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.LocalMinimumInteractiveComponentEnforcement
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,7 +31,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -93,21 +100,45 @@ internal sealed class NumericValueParseResult {
     data class Invalid(val message: String) : NumericValueParseResult()
 }
 
-/** Same palette as WatchSwitch: the accent marks the chosen part of the track. */
+/** The material slider owns gestures and accessibility; only the painted track is narrow. */
 @Composable
-private fun composeSettingSliderColors() = LocalHeyboxTheme.current.let { theme ->
-    SliderDefaults.colors(
-        thumbColor = theme.switchThumb,
-        activeTrackColor = theme.accent,
-        activeTickColor = androidx.compose.ui.graphics.Color.Transparent,
-        inactiveTrackColor = theme.switchTrack,
-        inactiveTickColor = androidx.compose.ui.graphics.Color.Transparent,
-        disabledThumbColor = theme.subtle,
-        disabledActiveTrackColor = theme.subtle.copy(alpha = 0.45f),
-        disabledActiveTickColor = androidx.compose.ui.graphics.Color.Transparent,
-        disabledInactiveTrackColor = theme.subtle.copy(alpha = 0.28f),
-        disabledInactiveTickColor = androidx.compose.ui.graphics.Color.Transparent,
-    )
+private fun WatchSlider(
+    title: String,
+    value: Float,
+    setting: NumericSettingValue,
+    modifier: Modifier = Modifier,
+    onValueChange: (Float) -> Unit,
+) {
+    val theme = LocalHeyboxTheme.current
+    val interaction = remember { MutableInteractionSource() }
+    val dragged by interaction.collectIsDraggedAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val radius by animateFloatAsState(if (dragged || pressed) 0.48f else 0.39f,
+        animationSpec = tween(theme.duration(135)), label = "slider-thumb")
+    val bounds = setting.lowerBound.toFloat()..setting.upperBound.toFloat()
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        Slider(value = value, onValueChange = onValueChange, valueRange = bounds,
+            modifier = modifier.fillMaxWidth().height(WatchTouchTarget)
+                .semantics { contentDescription = "${title}滑杆" },
+            interactionSource = interaction,
+            thumb = {
+                Canvas(Modifier.size(width = watchDp(20).coerceAtLeast(17.dp), height = WatchTouchTarget)) {
+                    drawCircle(theme.accent, radius = size.minDimension * radius)
+                    drawCircle(theme.onAccent, radius = size.minDimension * 0.10f)
+                }
+            },
+            track = {
+                Canvas(Modifier.fillMaxWidth().height(5.dp)) {
+                    val fraction = ((value - bounds.start) / (bounds.endInclusive - bounds.start)
+                        .coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    val rtl = layoutDirection == LayoutDirection.Rtl
+                    val start = Offset(if (rtl) size.width else 0f, center.y)
+                    val end = Offset(size.width - start.x, center.y)
+                    drawLine(theme.switchTrack, start, end, size.height, StrokeCap.Round)
+                    drawLine(theme.accent, start, start + (end - start) * fraction, size.height, StrokeCap.Round)
+                }
+            })
+    }
 }
 
 @Composable
@@ -141,23 +172,11 @@ internal fun ComposeSettingRange(
             icon = icon,
             onClick = { dialogOpen = true },
         )
-        CompositionLocalProvider(LocalMinimumInteractiveComponentEnforcement provides false) {
-            Slider(
-                value = slider,
-                onValueChange = { raw ->
-                    val bounded = setting.snapSliderValue(raw)
-                    slider = bounded.toFloat()
-                    committed = bounded
-                    onValueChange(bounded)
-                },
-                valueRange = setting.lowerBound.toFloat()..setting.upperBound.toFloat(),
-                steps = 0,
-                colors = composeSettingSliderColors(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(watchDp(28))
-                    .padding(horizontal = watchDp(11)),
-            )
+        WatchSlider(title, slider, setting, Modifier.padding(horizontal = watchDp(9))) { raw ->
+            val bounded = setting.snapSliderValue(raw)
+            slider = bounded.toFloat()
+            committed = bounded
+            onValueChange(bounded)
         }
     }
 
@@ -203,7 +222,7 @@ private fun ComposeNumericSettingDialog(
                 }
                 is NumericValueParseResult.Invalid -> error = parsed.message
             }
-        }, Modifier.weight(1f))
+        }, Modifier.weight(1f), primary = true)
     }) {
         Text(
             text = if (setting.allowAboveSliderMaximum) {
@@ -214,40 +233,21 @@ private fun ComposeNumericSettingDialog(
             color = state.muted,
             fontSize = watchSp(WatchType.CAPTION),
         )
-        BasicTextField(
-            value = input,
-            onValueChange = {
-                input = it.filter(Char::isDigit)
-                error = null
-            },
-            modifier = Modifier.fillMaxWidth().heightIn(min = watchDp(44))
-                .background(state.panelElevated, RoundedCornerShape(watchDp(WatchRadius.MEDIUM)))
-                .padding(horizontal = watchDp(10), vertical = watchDp(9))
-                .semantics { contentDescription = title },
-            textStyle = TextStyle(color = state.text, fontSize = watchSp(WatchType.TITLE),
-                fontWeight = FontWeight.Bold),
-            cursorBrush = SolidColor(state.text),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        )
+        WatchInput(input, {
+            input = it.filter(Char::isDigit)
+            error = null
+        }, title, Modifier.heightIn(min = watchDp(44)), errorMessage = error.orEmpty(),
+            textStyle = TextStyle(fontSize = watchSp(WatchType.TITLE), fontWeight = FontWeight.Bold),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
         if (error != null) {
-            Text(error.orEmpty(), color = state.accent, fontSize = watchSp(WatchType.CAPTION))
+            Text(error.orEmpty(), color = state.danger, fontSize = watchSp(WatchType.CAPTION))
         }
-        CompositionLocalProvider(LocalMinimumInteractiveComponentEnforcement provides false) {
-            Slider(
-                value = slider,
-                onValueChange = { raw ->
-                    val bounded = setting.snapSliderValue(raw)
-                    slider = bounded.toFloat()
-                    input = bounded.toString()
-                    error = null
-                    onValueChange(bounded)
-                },
-                valueRange = setting.lowerBound.toFloat()..setting.upperBound.toFloat(),
-                steps = 0,
-                colors = composeSettingSliderColors(),
-                modifier = Modifier.fillMaxWidth().height(watchDp(32)),
-            )
+        WatchSlider(title, slider, setting) { raw ->
+            val bounded = setting.snapSliderValue(raw)
+            slider = bounded.toFloat()
+            input = bounded.toString()
+            error = null
+            onValueChange(bounded)
         }
         Row(Modifier.fillMaxWidth()) {
             Text(setting.display(setting.lowerBound, unit),

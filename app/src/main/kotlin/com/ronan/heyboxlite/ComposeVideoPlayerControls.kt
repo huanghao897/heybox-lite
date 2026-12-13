@@ -29,6 +29,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,7 +57,7 @@ internal fun ComposeVideoPlayerHeader(state: ComposeVideoPlayerUiState, onBack: 
         horizontalArrangement = Arrangement.spacedBy(watchDp(5)),
         verticalAlignment = Alignment.CenterVertically) {
         VideoPlayerIcon(R.drawable.ic_arrow_back, "返回播放器", onBack,
-            Modifier.testTag("video-back"), enabled)
+            Modifier.testTag("video-back"), enabled, primary = false)
         if (state.fastForwarding) {
             Text("2×", color = theme.text, fontSize = watchSp(WatchType.SUBTITLE),
                 modifier = Modifier.weight(1f).testTag("video-fast-forward")
@@ -80,19 +81,22 @@ internal fun ComposeVideoPlayerTimeline(state: ComposeVideoPlayerUiState, compac
     enabled: Boolean, modifier: Modifier) {
     val theme = LocalHeyboxTheme.current
     val timeStyle = LocalTextStyle.current.merge(TextStyle(fontSize = watchSp(WatchType.CAPTION),
-        lineHeight = watchLineHeight(WatchType.CAPTION), letterSpacing = 0.sp))
-    val current = videoPlayerTime(state.displayedPosition)
-    val total = videoPlayerTime(state.durationMs)
+        lineHeight = watchLineHeight(WatchType.CAPTION), letterSpacing = 0.sp, fontFeatureSettings = "tnum"))
+    val current = remember(state.displayedPosition / 1000) { videoPlayerTime(state.displayedPosition) }
+    val total = remember(state.durationMs) { videoPlayerTime(state.durationMs) }
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val widestTime = with(density) {
-        maxOf(measurer.measure(AnnotatedString(current), style = timeStyle).size.width,
-            measurer.measure(AnnotatedString(total), style = timeStyle).size.width).toDp()
+    val longest = if (current.length > total.length) current else total
+    val widestTime = remember(measurer, timeStyle, density, longest.length) {
+        // Tabular figures reserve the same space until the time format changes.
+        val sample = AnnotatedString(longest.map { if (it == ':') ':' else '8' }.joinToString(""))
+        with(density) { measurer.measure(sample, style = timeStyle).size.width.toDp() }
     }
+    val target = watchTouchDp(36)
     BoxWithConstraints(modifier.clip(RoundedCornerShape(watchDp(WatchRadius.MEDIUM))).background(theme.panel.copy(alpha = 0.90f))
-        .padding(horizontal = watchDp(6), vertical = watchDp(4)).testTag("video-timeline")) {
-        val stackedTimes = maxWidth < watchDp(36) + widestTime * 2 + watchDp(12)
-        val separatePlay = compact && maxWidth < watchDp(40) + widestTime
+        .padding(horizontal = watchDp(4), vertical = watchDp(2)).testTag("video-timeline")) {
+        val stackedTimes = maxWidth < target + widestTime * 2 + watchDp(8)
+        val separatePlay = compact && maxWidth < target + watchDp(4) + widestTime
         val icon = when {
             state.completed -> R.drawable.ic_replay
             state.playing -> R.drawable.ic_pause
@@ -109,7 +113,7 @@ internal fun ComposeVideoPlayerTimeline(state: ComposeVideoPlayerUiState, compac
                     Modifier.align(Alignment.CenterHorizontally).testTag("video-play"), enabled)
                 VideoPlayerTime(current, timeStyle, "video-current-time", Modifier.fillMaxWidth())
                 VideoPlayerTime(total, timeStyle, "video-total-time", Modifier.fillMaxWidth())
-            } else Row(Modifier.fillMaxWidth().heightIn(min = watchDp(36)),
+            } else Row(Modifier.fillMaxWidth().heightIn(min = watchTouchDp(36)),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(watchDp(4))) {
                 VideoPlayerIcon(icon, label, onToggle, Modifier.testTag("video-play"), enabled)
@@ -123,13 +127,13 @@ internal fun ComposeVideoPlayerTimeline(state: ComposeVideoPlayerUiState, compac
                     VideoPlayerTime(total, timeStyle, "video-total-time", Modifier.weight(1f))
                 } else {
                     VideoPlayerTime(current, timeStyle, "video-current-time", Modifier)
-                    VideoPlayerSeek(state, onPreview, onCommit, enabled,
-                        Modifier.weight(1f).height(watchDp(36)))
+                    VideoPlayerSeek(state, onPreview, onCommit, enabled, "$current / $total",
+                        Modifier.weight(1f).height(target))
                     VideoPlayerTime(total, timeStyle, "video-total-time", Modifier)
                 }
             }
-            if (compact) VideoPlayerSeek(state, onPreview, onCommit, enabled,
-                Modifier.fillMaxWidth().height(watchDp(28)))
+            if (compact) VideoPlayerSeek(state, onPreview, onCommit, enabled, "$current / $total",
+                Modifier.fillMaxWidth().height(target))
         }
     }
 }
@@ -143,7 +147,7 @@ private fun VideoPlayerTime(value: String, style: TextStyle, tag: String, modifi
 
 @Composable
 private fun VideoPlayerSeek(state: ComposeVideoPlayerUiState, onPreview: (Float) -> Unit,
-    onCommit: () -> Unit, enabled: Boolean, modifier: Modifier) {
+    onCommit: () -> Unit, enabled: Boolean, time: String, modifier: Modifier) {
     val theme = LocalHeyboxTheme.current
     val limit = state.durationMs.coerceAtLeast(1).toFloat()
     val seekEnabled = enabled && state.durationMs > 0
@@ -156,8 +160,10 @@ private fun VideoPlayerSeek(state: ComposeVideoPlayerUiState, onPreview: (Float)
             valueRange = 0f..limit,
             colors = colors,
             thumb = {
-                Box(Modifier.size(watchDp(12)).clip(CircleShape)
-                    .background(if (seekEnabled) theme.text else theme.subtle))
+                Box(Modifier.height(watchTouchDp(36)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(watchDp(12)).clip(CircleShape)
+                        .background(if (seekEnabled) theme.text else theme.subtle))
+                }
             },
             track = { slider ->
                 SliderDefaults.Track(sliderState = slider, enabled = seekEnabled, colors = colors,
@@ -166,7 +172,7 @@ private fun VideoPlayerSeek(state: ComposeVideoPlayerUiState, onPreview: (Float)
             },
             modifier = modifier.testTag("video-seek").semantics {
                 contentDescription = "播放进度"
-                stateDescription = "${videoPlayerTime(state.displayedPosition)} / ${videoPlayerTime(state.durationMs)}"
+                stateDescription = time
             })
     }
 }
@@ -189,7 +195,7 @@ internal fun ComposeVideoPlayerError(message: String, external: Boolean, onRetry
 @Composable
 private fun VideoPlayerCommand(label: String, icon: Int, onClick: () -> Unit, tag: String) {
     val theme = LocalHeyboxTheme.current
-    Row(Modifier.fillMaxWidth().heightIn(min = watchDp(36)).clip(RoundedCornerShape(watchDp(WatchRadius.MEDIUM)))
+    Row(Modifier.fillMaxWidth().heightIn(min = watchTouchDp(36)).clip(RoundedCornerShape(watchDp(WatchRadius.MEDIUM)))
         .background(theme.panelElevated).clickable(role = Role.Button, onClick = onClick)
         .testTag(tag).padding(horizontal = watchDp(6), vertical = watchDp(5)),
         verticalAlignment = Alignment.CenterVertically,
@@ -202,12 +208,14 @@ private fun VideoPlayerCommand(label: String, icon: Int, onClick: () -> Unit, ta
 
 @Composable
 private fun VideoPlayerIcon(icon: Int, label: String, onClick: () -> Unit, modifier: Modifier,
-    enabled: Boolean = true) {
+    enabled: Boolean, primary: Boolean = true) {
     val theme = LocalHeyboxTheme.current
-    Box(modifier.size(watchDp(36)).clip(CircleShape).background(theme.panelElevated)
+    Box(modifier.size(watchTouchDp(36)).clip(CircleShape)
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = label },
         contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), null, tint = theme.text, modifier = Modifier.size(watchDp(18)))
+        val face = if (primary) Modifier.background(theme.accent, CircleShape) else Modifier
+        Icon(painterResource(icon), null, tint = if (primary) theme.onAccent else theme.text,
+            modifier = face.padding(watchDp(6)).size(watchDp(WatchIcon.LARGE)))
     }
 }

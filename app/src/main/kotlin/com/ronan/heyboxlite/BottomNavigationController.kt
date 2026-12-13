@@ -105,8 +105,7 @@ internal class BottomNavigationController(
 
     private fun resolveDimensions(roundLayout: Boolean): ResponsiveDock.Dimensions {
         val metrics = activity.resources.displayMetrics
-        return ResponsiveDock.fromScreen(metrics.widthPixels, metrics.heightPixels,
-            roundLayout, session.uiScale() / 100f)
+        return ResponsiveDock.forDisplay(metrics, roundLayout, session.uiScale() / 100f)
     }
 
     private fun layoutParams() = FrameLayout.LayoutParams(dimensions.width, dimensions.height,

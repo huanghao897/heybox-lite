@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +66,8 @@ internal fun ComposeCheckinCenterContent(
 ) {
     WatchPage("小黑盒签到", onBack) {
         val status = state.status
+        val action = Modifier.align(Alignment.CenterHorizontally)
+            .fillMaxWidth(if (LocalHeyboxTheme.current.roundScreen) .84f else 1f)
         if (!state.paired) {
             CheckinPanel {
                 Column(Modifier.padding(watchDp(13)), verticalArrangement = Arrangement.spacedBy(watchDp(5))) {
@@ -74,10 +77,12 @@ internal fun ComposeCheckinCenterContent(
                         color = LocalHeyboxTheme.current.muted, fontSize = watchSp(WatchType.CAPTION))
                 }
             }
-            CheckinActionButton("连接签到服务", onConnect, enabled = state.supported,
+            CheckinActionButton("连接签到服务", onConnect, action, enabled = state.supported,
                 icon = R.drawable.il_calendar)
         } else if (status == null) {
-            CheckinPanel {
+            if (state.stage != ComposeCheckinStage.ERROR && state.errorMessage.isBlank()) {
+                WatchLoading(label = "正在读取账号")
+            } else CheckinPanel {
                 Column(Modifier.padding(watchDp(13))) {
                     Text(if (state.stage == ComposeCheckinStage.ERROR) "暂时无法连接" else "正在读取账号",
                         color = LocalHeyboxTheme.current.text, fontSize = watchSp(WatchType.BODY), fontWeight = FontWeight.SemiBold)
@@ -86,16 +91,16 @@ internal fun ComposeCheckinCenterContent(
                         modifier = Modifier.padding(top = watchDp(5)))
                 }
             }
-            if (state.stage == ComposeCheckinStage.ERROR) CheckinActionButton("重新读取", onRefresh,
+            if (state.stage == ComposeCheckinStage.ERROR) CheckinActionButton("重新读取", onRefresh, action,
                 icon = R.drawable.il_refresh)
         } else {
             val connected = status.account.state.equals("connected", true)
             ComposeCheckinAccountCard(status, state.stage, onLogin)
             if (connected) CheckinActionButton(
-                if (state.stage == ComposeCheckinStage.RUNNING) "正在签到" else "立即签到", onRunNow,
+                if (state.stage == ComposeCheckinStage.RUNNING) "正在签到" else "立即签到", onRunNow, action,
                 enabled = state.stage != ComposeCheckinStage.RUNNING && status.task.active() &&
-                    (!status.membership.required || status.membership.entitled), icon = R.drawable.ic_play)
-            else CheckinActionButton("手机号登录小黑盒", onLogin, icon = R.drawable.il_person)
+                    (!status.membership.required || status.membership.entitled), icon = R.drawable.il_calendar)
+            else CheckinActionButton("手机号登录小黑盒", onLogin, action, icon = R.drawable.il_person)
         }
         if (state.paired) {
             val connected = status?.account?.state.equals("connected", true)
@@ -109,21 +114,11 @@ internal fun ComposeCheckinCenterContent(
                             subtitle = state.errorMessage)
                     }
                 }
-                if (connected) {
-                    CheckinPanel {
-                        CheckinMenuRow("签到设置", R.drawable.il_settings, onTaskSettings)
-                    }
-                }
                 CheckinPanel {
-                    CheckinMenuRow("会员服务", R.drawable.il_crown, onMembership)
-                }
-                CheckinPanel {
+                    if (connected) CheckinMenuRow("签到设置", R.drawable.il_settings, onTaskSettings)
+                    if (connected) CheckinMenuRow("签到记录", R.drawable.il_history, onHistory)
                     CheckinMenuRow("连续签到排行榜", R.drawable.il_leaderboard, onLeaderboard)
-                }
-                if (connected) {
-                    CheckinPanel {
-                        CheckinMenuRow("签到记录", R.drawable.il_history, onHistory)
-                    }
+                    CheckinMenuRow("会员服务", R.drawable.il_crown, onMembership)
                 }
                 CheckinDangerRow("撤销此设备", onRevoke,
                     enabled = state.stage != ComposeCheckinStage.RUNNING,

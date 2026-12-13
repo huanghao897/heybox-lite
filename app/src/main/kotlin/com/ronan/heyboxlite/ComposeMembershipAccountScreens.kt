@@ -1,26 +1,17 @@
 package com.ronan.heyboxlite
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun ComposeMembershipRedeemScreen(
@@ -91,23 +82,6 @@ internal fun MembershipInput(
     keyboardType: KeyboardType = KeyboardType.Text,
     placeholder: String = "",
 ) {
-    val theme = LocalHeyboxTheme.current
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        enabled = enabled,
-        singleLine = true,
-        textStyle = TextStyle(color = theme.text, fontSize = watchSp(WatchType.BODY), letterSpacing = 0.sp),
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, autoCorrectEnabled = false),
-        cursorBrush = SolidColor(theme.text),
-        modifier = Modifier.fillMaxWidth().heightIn(min = watchDp(40))
-            .background(theme.panelElevated, RoundedCornerShape(watchDp(WatchRadius.MEDIUM)))
-            .padding(horizontal = watchDp(10), vertical = watchDp(10))
-            .semantics { contentDescription = label },
-        decorationBox = { field ->
-            if (value.isEmpty()) Text(placeholder, color = theme.subtle,
-                fontSize = watchSp(WatchType.BODY), letterSpacing = 0.sp)
-            field()
-        },
-    )
+    WatchInput(value, onValueChange, label, hint = placeholder, enabled = enabled,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, autoCorrectEnabled = false))
 }

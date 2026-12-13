@@ -1,6 +1,5 @@
 package com.ronan.heyboxlite
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,7 +10,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.Dispatchers
@@ -39,15 +37,13 @@ internal fun ComposeProfileScreen(
                 "&name=${android.net.Uri.encode(displayName)}" +
                 "&avatar=${android.net.Uri.encode(profileState.avatar)}"
         } else "login"
-        WatchCard(modifier = Modifier
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(watchDp(WatchRadius.LARGE)))
-            .clickable { onNavigate(accountRoute) }) {
+        WatchCard(onClick = { onNavigate(accountRoute) }) {
             ComposeAccountIdentity(displayName,
                 if (loggedIn && userId.isNotBlank()) "ID $userId" else "登录小黑盒") {
                 ComposeMediaImage(
                     profileState.avatar,
                     ComposeMediaSettings(!session.noImage(), session.playGif(), 240),
-                    Modifier.size(watchDp(46)),
+                    Modifier.size(watchDp(if (services.theme.roundScreen) 36 else 42)),
                     androidx.compose.foundation.shape.CircleShape,
                     placeholderLabel = profileState.name.ifBlank { "我" }.take(1),
                     ensureTouchTarget = false,
@@ -56,7 +52,7 @@ internal fun ComposeProfileScreen(
             }
             if (loggedIn && profileState.hasProfile) {
                 Row(Modifier.fillMaxWidth().testTag("profile-stats").padding(
-                    start = watchDp(11), end = watchDp(11), bottom = watchDp(8),
+                    start = watchDp(4), end = watchDp(4), bottom = watchDp(6),
                 )) {
                     WatchStat("关注", profileState.follows, Modifier.weight(1f))
                     WatchStat("粉丝", profileState.fans, Modifier.weight(1f))
@@ -68,26 +64,27 @@ internal fun ComposeProfileScreen(
                         modifier = Modifier.fillMaxWidth().padding(
                             start = watchDp(11), end = watchDp(11), bottom = watchDp(9),
                         ),
-                        color = LocalHeyboxTheme.current.text,
-                        fontSize = watchSp(WatchType.BODY),
+                        color = LocalHeyboxTheme.current.muted,
+                        fontSize = watchSp(WatchType.SECONDARY),
+                        lineHeight = watchLineHeight(WatchType.SECONDARY),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
-        WatchSectionTitle("阅读")
         WatchCard {
             WatchRow("阅读中心", recentCount?.toString() ?: "", R.drawable.il_reading) {
                 onNavigate("reading_center")
             }
             WatchRow("收藏", icon = R.drawable.il_bookmark) { onNavigate("favorites") }
+        }
+        WatchCard {
             WatchRow("排行榜", icon = R.drawable.il_leaderboard) { onNavigate("leaderboard") }
             WatchRow("小黑盒签到", icon = R.drawable.il_calendar) { onNavigate("checkin_center") }
         }
-        WatchSectionTitle("其他")
         WatchCard {
-            WatchRow("设置", icon = R.drawable.il_settings) { onNavigate("settings_home") }
+            WatchRow("设置", icon = R.drawable.il_settings, chevron = true) { onNavigate("settings_home") }
         }
     }
 }

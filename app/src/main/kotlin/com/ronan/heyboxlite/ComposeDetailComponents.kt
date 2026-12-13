@@ -100,12 +100,15 @@ internal fun ComposeDetailSortTab(text: String, selected: Boolean, onSelect: () 
     Box(Modifier.testTag("comment-sort-$text").clip(RoundedCornerShape(50))
         .selectable(selected, role = Role.Tab, onClick = onSelect)
         .heightIn(min = WatchTouchTarget).widthIn(min = WatchTouchTarget)
-        .padding(horizontal = watchDp(6)),
+        .padding(horizontal = watchDp(2)),
         contentAlignment = Alignment.Center) {
-        Text(text, fontSize = watchSp(WatchType.SECONDARY), lineHeight = watchLineHeight(WatchType.SECONDARY),
+        Text(text, modifier = Modifier.background(if (selected) theme.panelElevated else
+            androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(50))
+            .padding(horizontal = watchDp(4), vertical = watchDp(2)),
+            fontSize = watchSp(WatchType.SECONDARY), lineHeight = watchLineHeight(WatchType.SECONDARY),
             letterSpacing = 0.sp, maxLines = 1,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) theme.text else theme.subtle)
+            color = if (selected) theme.accent else theme.muted)
     }
 }
 

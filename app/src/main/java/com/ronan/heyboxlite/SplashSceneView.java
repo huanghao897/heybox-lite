@@ -27,7 +27,7 @@ final class SplashSceneView extends FrameLayout {
                     float uiScale, float textScale, boolean showHint) {
         super(context);
         this.uiScale = Math.max(0.5f, uiScale);
-        setBackgroundColor(dark ? Color.rgb(11, 11, 12) : Color.rgb(244, 244, 246));
+        setBackgroundColor(ThemeTokens.pageBackground(dark));
 
         int foreground = dark ? Color.rgb(245, 245, 247) : Color.rgb(25, 25, 27);
         int muted = dark ? Color.rgb(142, 142, 147) : Color.rgb(99, 99, 104);

@@ -25,7 +25,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import java.time.Duration
@@ -93,6 +92,19 @@ class ComposeVideoPlayerScreenUiTest {
         ui.touch("video-back")
         compose.runOnIdle { assertEquals(1, toggles); assertEquals(1, backs) }
         ui.capture("round-227")
+    }
+
+    @Test @Config(qualifiers = "w192dp-h192dp-mdpi")
+    fun compactRoundControlTargetsStayTouchableAtMinimumUiScale() {
+        show(round = true, uiScale = .5f)
+        assertControls(true)
+        listOf("video-play", "video-back", "video-seek").forEach { tag ->
+            val bounds = ui.node(tag).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue("$tag: $bounds", bounds.height >= 36f && bounds.width >= 36f)
+        }
+        ui.touch("video-play")
+        ui.touch("video-back")
+        compose.runOnIdle { assertEquals(1, toggles); assertEquals(1, backs) }
     }
 
     @Test @Config(qualifiers = "w192dp-h192dp-mdpi")

@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -144,9 +145,9 @@ internal fun ComposeCommentName(
 internal fun ComposeCommentAuthorBadge() {
     val theme = LocalHeyboxTheme.current
     Box(Modifier.clip(RoundedCornerShape(WatchRadius.SMALL.dp * theme.uiScale))
-        .background(theme.panelElevated)
+        .background(theme.accentSurface)
         .padding(horizontal = 4.dp * theme.uiScale), contentAlignment = Alignment.Center) {
-        Text("作者", color = theme.text, fontSize = WatchType.CAPTION.sp * theme.textScale,
+        Text("作者", color = theme.accent, fontSize = WatchType.CAPTION.sp * theme.textScale,
             lineHeight = 15.sp * theme.textScale, maxLines = 1, overflow = TextOverflow.Ellipsis,
             letterSpacing = 0.sp)
     }
@@ -156,9 +157,12 @@ internal fun ComposeCommentAuthorBadge() {
 internal fun ComposeCommentLevelBadge(level: Int) {
     if (level <= 0) return
     val theme = LocalHeyboxTheme.current
-    val color = CommentData.levelBadgeColor(level).asComposeColor()
+    val color = remember(level, theme.panelElevated, theme.text) {
+        ThemeTokens.readableAccent(CommentData.levelBadgeColor(level),
+            theme.panelElevated.toArgb(), theme.text.toArgb()).asComposeColor()
+    }
     Box(Modifier.clip(RoundedCornerShape(WatchRadius.SMALL.dp * theme.uiScale))
-        .background(color.copy(alpha = if (theme.dark) 0.28f else 0.14f))
+        .background(color.copy(alpha = if (theme.dark) 0.15f else 0.08f))
         .padding(horizontal = 4.dp * theme.uiScale), contentAlignment = Alignment.Center) {
         Text("Lv.$level", color = color, fontSize = WatchType.CAPTION.sp * theme.textScale,
             lineHeight = 15.sp * theme.textScale, maxLines = 1, overflow = TextOverflow.Ellipsis,

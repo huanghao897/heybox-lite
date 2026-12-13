@@ -98,12 +98,12 @@ internal fun ComposeDetailThread(
                     modifier = Modifier.fillMaxWidth().padding(start = layout.bodyInset)
                         .testTag("comment-replies-$rootId")
                         .clip(RoundedCornerShape(watchDp(WatchRadius.SMALL))).background(theme.panel)
-                        .padding(vertical = 3.dp * theme.uiScale),
-                    verticalArrangement = Arrangement.spacedBy(4.dp * theme.uiScale),
+                        .padding(vertical = watchDp(5)),
+                    verticalArrangement = Arrangement.spacedBy(watchDp(5)),
                 ) {
-                    replies.take(shown).forEachIndexed { index, reply ->
+                    for (index in 0 until shown) {
                         key(replyKeys[index]) {
-                            ComposeDetailComment(reply, item, rootId, true, roundScreen, media,
+                            ComposeDetailComment(replies[index], item, rootId, true, roundScreen, media,
                                 onAction, onOpenUser, doubleTapReplyEnabled, onCopyComment, layout)
                         }
                     }
@@ -216,25 +216,22 @@ private fun ComposeCommentHeader(
     onLike: () -> Unit,
 ) {
     val theme = LocalHeyboxTheme.current
-    Column(modifier = Modifier.padding(end = if (theme.roundScreen) 2.dp else 0.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp * theme.uiScale)) {
-        Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
-            ComposeUserAvatar(identity.avatar, identity.author, media, layout.avatarSize, onOpenUser)
-            Spacer(Modifier.width(layout.avatarGap))
-            Column(Modifier.weight(1f)) {
-                ComposeCommentName(identity.author, identity.postAuthor, identity.level)
-                if (!layout.compactHeader) ComposeCommentMetadata(identity.meta)
-            }
-            if (!layout.compactHeader) {
-                Spacer(Modifier.width(3.dp * theme.uiScale))
-                ComposeCommentLike(comment, onLike)
-            }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        ComposeUserAvatar(identity.avatar, identity.author, media, layout.avatarSize, onOpenUser)
+        Spacer(Modifier.width(layout.avatarGap))
+        Column(Modifier.weight(1f)) {
+            ComposeCommentName(identity.author, identity.postAuthor, identity.level)
+            if (!layout.compactHeader && identity.meta.isNotBlank()) ComposeCommentMetadata(identity.meta)
         }
-        if (layout.compactHeader) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ComposeCommentMetadata(identity.meta, Modifier.weight(1f))
+        if (!layout.compactHeader) {
             Spacer(Modifier.width(3.dp * theme.uiScale))
             ComposeCommentLike(comment, onLike)
         }
+    }
+    if (layout.compactHeader) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (identity.meta.isNotBlank()) ComposeCommentMetadata(identity.meta, Modifier.weight(1f))
+        else Spacer(Modifier.weight(1f))
+        ComposeCommentLike(comment, onLike)
     }
 }
 
@@ -249,7 +246,7 @@ private fun ComposeCommentMetadata(text: String, modifier: Modifier = Modifier) 
 private fun ComposeCommentLike(comment: JSONObject, onClick: () -> Unit) {
     val theme = LocalHeyboxTheme.current
     val liked = CommentData.commentLiked(comment)
-    val color = if (liked) theme.text else theme.muted
+    val color = if (liked) theme.accent else theme.muted
     Row(
         modifier = Modifier.widthIn(min = WatchTouchTarget, max = maxOf(56.dp * theme.uiScale, 56.dp))
             .heightIn(min = WatchTouchTarget).clip(RoundedCornerShape(50))
@@ -285,8 +282,8 @@ private fun ComposeCommentReplyControl(label: String, icon: Int, onClick: () -> 
             Icon(painterResource(icon), null, tint = theme.muted,
                 modifier = Modifier.size(12.dp * theme.uiScale))
             Spacer(Modifier.width(3.dp * theme.uiScale))
-            Text(label, color = theme.text, fontSize = 11.sp * theme.textScale,
-                lineHeight = 15.sp * theme.textScale, letterSpacing = 0.sp)
+            Text(label, color = theme.text, fontSize = watchSp(WatchType.CAPTION),
+                lineHeight = watchLineHeight(WatchType.CAPTION), letterSpacing = 0.sp)
         }
     }
 }

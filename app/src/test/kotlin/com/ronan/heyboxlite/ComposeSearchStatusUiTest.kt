@@ -125,6 +125,22 @@ internal class ComposeSearchStatusUiTest : ComposeMembershipUiRegressionHarness(
         text("加载中").assertIsDisplayed()
     }
 
+    @Test @Config(qualifiers = "w192dp-h192dp-round-mdpi")
+    fun crownCanReachRetryOnALongFullScreenError() {
+        val theme = theme(largeLight = true)
+        val request = mutableStateOf<ComposeRotaryRequest?>(null)
+        var retries = 0
+        setScreen(theme, systemFontScale = 1.25f) {
+            HeyboxComposeTheme(theme.copy(rotaryRequest = request.value)) {
+                WatchErrorState("当前内容无法加载，请稍后再试。".repeat(8), { retries++ }, fill = true)
+            }
+        }
+        compose.runOnIdle { request.value = ComposeRotaryRequest(1, 10000) }
+        compose.waitForIdle()
+        text("重试").assertIsDisplayed().performClick()
+        assertEquals(1, retries)
+    }
+
     private fun assertInputFits(value: String) {
         val input = description("Search")
         val layouts = mutableListOf<TextLayoutResult>()

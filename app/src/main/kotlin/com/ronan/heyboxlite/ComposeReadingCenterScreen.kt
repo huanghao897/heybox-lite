@@ -1,14 +1,17 @@
 package com.ronan.heyboxlite
 
-import android.text.TextUtils
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 
 @Composable
@@ -26,31 +29,35 @@ internal fun ComposeReadingCenterScreen(
     WatchPage("阅读中心", onBack) {
         if (state != null) {
             state.recent?.let { recent ->
-                WatchCard(Modifier.clickable { onOpen(recent) }) {
-                    Row(Modifier.fillMaxWidth().padding(watchDp(10))) {
-                        Column(Modifier.weight(1f)) {
-                            Text("继续阅读", color = theme.text, fontSize = watchSp(WatchType.BODY),
-                                fontWeight = FontWeight.SemiBold)
-                            ComposeRichText(
-                                source = RichContent.commentText(recent.title).ifBlank { "无标题内容" },
-                                darkMode = theme.dark, textColor = theme.muted, linkColor = theme.link,
-                                fontSize = watchSp(WatchType.CAPTION), lineHeight = watchLineHeight(WatchType.CAPTION),
-                                maxLines = 2, ellipsize = TextUtils.TruncateAt.END,
-                                modifier = Modifier.padding(top = watchDp(4)),
-                            )
-                        }
+                val title = remember(recent.title) { RichContent.commentText(recent.title).ifBlank { "无标题内容" } }
+                WatchCard(onClick = { onOpen(recent) }) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = watchDp(8), vertical = watchDp(4)),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(watchDp(5))) {
+                        Icon(painterResource(R.drawable.il_reading), null, tint = theme.accent,
+                            modifier = Modifier.size(watchDp(WatchIcon.MEDIUM)))
+                        Text("继续阅读", Modifier.weight(1f), color = theme.accent,
+                            fontSize = watchSp(WatchType.SECONDARY), fontWeight = FontWeight.Medium,
+                            lineHeight = watchLineHeight(WatchType.SECONDARY))
                         composeContentTypeLabel(recent.video, recent.article, pinned = false)
                             .takeIf { it.isNotEmpty() }?.let { ComposePill(it, theme) }
                     }
+                    ComposeFeedText(
+                        source = title, rich = feedTextNeedsSpans(title), theme = theme, color = theme.text,
+                        fontSize = watchSp(WatchType.SUBTITLE), lineHeight = watchLineHeight(WatchType.SUBTITLE),
+                        maxLines = 3, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = watchDp(8), vertical = watchDp(3)),
+                    )
                     if (state.hasSavedPosition) {
-                        Text("已记录上次阅读位置", color = theme.subtle, fontSize = watchSp(WatchType.CAPTION),
-                            modifier = Modifier.padding(start = watchDp(10), bottom = watchDp(6)))
+                        Text("已记录上次阅读位置", color = theme.subtle,
+                            fontSize = watchSp(WatchType.CAPTION), lineHeight = watchLineHeight(WatchType.CAPTION),
+                            modifier = Modifier.padding(horizontal = watchDp(8), vertical = watchDp(4)))
                     }
                 }
             }
             WatchCard {
-                WatchRow("阅读时长", state.readingSummary, R.drawable.il_reading, onClick = onReadingStats)
-                WatchRow("稍后看", state.watchLaterCount.toString(), R.drawable.il_history, onClick = onWatchLater)
+                WatchRow("阅读时长", state.readingSummary, R.drawable.il_clock, onClick = onReadingStats)
+                WatchRow("稍后看", state.watchLaterCount.toString(), R.drawable.il_bookmark, onClick = onWatchLater)
                 WatchRow("历史记录", icon = R.drawable.il_history, onClick = onHistory)
             }
         } else if (loading) {

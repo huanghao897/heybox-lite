@@ -9,6 +9,23 @@ final class ResponsiveDock {
 
     private ResponsiveDock() {}
 
+    /** The painted island scales; the two adjacent finger targets do not shrink below 36dp. */
+    static Dimensions forDisplay(android.util.DisplayMetrics metrics, boolean round, float scale) {
+        int shortEdge = Math.min(metrics.widthPixels, metrics.heightPixels);
+        Dimensions preferred = fromScreen(metrics.widthPixels, metrics.heightPixels, round, scale);
+        int touch = Math.round(36 * metrics.density);
+        int width = Math.min(Math.max(1, shortEdge - 2), Math.max(preferred.width, 2 * touch));
+        int height = Math.max(preferred.height, touch);
+        int margin = round ? Math.max(preferred.marginBottom, chordInset(shortEdge, width))
+                : preferred.marginBottom;
+        int face = Math.min(height, Math.max(preferred.height,
+                Math.round((18 + 12 * Math.max(0.5f, scale)) * metrics.density)));
+        int inset = Math.max(1, Math.round(face * 0.07f));
+        int icon = Math.max(preferred.iconSize, Math.round(face * 0.57f));
+        return new Dimensions(width, height, margin, inset,
+                (height - face) / 2 + inset, inset, icon);
+    }
+
     static Dimensions fromScreen(int widthPixels, int heightPixels) {
         return fromScreen(widthPixels, heightPixels, false);
     }
@@ -31,11 +48,7 @@ final class ResponsiveDock {
                 ? ROUND_BOTTOM_MARGIN_RATIO : RECTANGULAR_BOTTOM_MARGIN_RATIO) * scale);
         if (roundScreen) {
             // Keep the whole hit area inside the lower chord, including pixel-aligned centering.
-            double radius = shortEdge / 2.0;
-            double halfWidth = Math.ceil(width / 2.0);
-            int chordInset = (int) Math.ceil(radius
-                    - Math.sqrt(radius * radius - halfWidth * halfWidth));
-            marginBottom = Math.max(marginBottom, chordInset);
+            marginBottom = Math.max(marginBottom, chordInset(shortEdge, width));
         }
         int paddingHorizontal = Math.max(1, Math.round(height * 0.08f));
         int paddingVertical = Math.max(1, Math.round(height * 0.05f));
@@ -43,6 +56,13 @@ final class ResponsiveDock {
         int iconSize = Math.min(scaled(height, 0.52f), Math.max(1, height - 2));
         return new Dimensions(width, height, marginBottom, paddingHorizontal,
                 paddingVertical, itemMargin, iconSize);
+    }
+
+    private static int chordInset(int diameter, int width) {
+        double radius = diameter / 2.0;
+        // CENTER_HORIZONTAL truncates the leading inset, even for odd screen diameters.
+        double halfWidth = radius - Math.floor((diameter - width) / 2.0);
+        return (int) Math.ceil(radius - Math.sqrt(radius * radius - halfWidth * halfWidth));
     }
 
     private static int scaled(int extent, float ratio) {

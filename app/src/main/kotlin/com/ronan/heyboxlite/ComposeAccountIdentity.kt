@@ -14,7 +14,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun ComposeAccountIdentity(
@@ -24,9 +23,10 @@ internal fun ComposeAccountIdentity(
     nameSize: Float = WatchType.SUBTITLE,
     avatar: @Composable () -> Unit,
 ) {
-    val theme = LocalHeyboxTheme.current
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(watchDp(11))) {
-        val stacked = maxWidth < watchDp(150) * theme.textScale * LocalDensity.current.fontScale
+    val minimumNameWidth = with(LocalDensity.current) { watchSp(WatchType.CAPTION).toDp() * 7 }
+    val vertical = watchDp(if (LocalHeyboxTheme.current.roundScreen) 4 else 8)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = watchDp(9), vertical = vertical)) {
+        val stacked = maxWidth < watchDp(54) + minimumNameWidth
         if (stacked) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(watchDp(6))) {
@@ -50,13 +50,13 @@ private fun AccountIdentityText(name: String, id: String, signature: String, nam
     alignment: TextAlign) {
     val theme = LocalHeyboxTheme.current
     Text(name, color = theme.text, fontSize = watchSp(nameSize),
-        letterSpacing = 0.sp,
+        lineHeight = watchLineHeight(nameSize),
         fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
         textAlign = alignment, modifier = Modifier.fillMaxWidth())
-    Text(id, color = theme.muted, fontSize = watchSp(WatchType.CAPTION), textAlign = alignment, letterSpacing = 0.sp,
+    Text(id, color = theme.muted, fontSize = watchSp(WatchType.CAPTION), textAlign = alignment, lineHeight = watchLineHeight(WatchType.CAPTION),
         modifier = Modifier.fillMaxWidth().padding(top = watchDp(2)))
     if (signature.isNotBlank()) Text(signature, color = theme.muted, fontSize = watchSp(WatchType.CAPTION),
-        letterSpacing = 0.sp,
+        lineHeight = watchLineHeight(WatchType.CAPTION),
         maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = alignment,
         modifier = Modifier.fillMaxWidth().padding(top = watchDp(3)))
 }

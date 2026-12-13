@@ -4,10 +4,8 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,8 +28,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import java.util.concurrent.Executors
 
 /** QR login rendered entirely in Compose; polling remains in the existing controller. */
@@ -56,7 +54,6 @@ internal fun ComposeLoginScreen(
     val disposed = remember(controller) { booleanArrayOf(false) }
     var retry by remember(controller) { mutableStateOf(0) }
     val latestOnLoggedIn by rememberUpdatedState(onLoggedIn)
-    val latestBitmap by rememberUpdatedState(bitmap)
     val listener = remember(controller) {
         object : QrLoginController.Listener {
             override fun onQrReady(url: String) {
@@ -68,7 +65,7 @@ internal fun ComposeLoginScreen(
                     }.getOrNull()
                     services.handler.post {
                         if (!disposed[0] && current == generation[0]) {
-                            bitmap?.let { if (!it.isRecycled) it.recycle() }
+                            // A previously displayed QR may still be in a draw pass. Only recycle unpublished results.
                             bitmap = generated
                             if (generated == null) status = "二维码生成失败"
                         } else if (generated != null && !generated.isRecycled) {
@@ -84,7 +81,6 @@ internal fun ComposeLoginScreen(
 
             override fun onLogin(result: org.json.JSONObject) {
                 generation[0]++
-                bitmap?.let { if (!it.isRecycled) it.recycle() }
                 bitmap = null
                 if (services.session.completeLogin(result)) latestOnLoggedIn()
                 else status = "无法安全保存登录凭据，请重新获取二维码"
@@ -107,11 +103,9 @@ internal fun ComposeLoginScreen(
             lifecycle.close()
             controller.stop()
             executor.shutdownNow()
-            latestBitmap?.let { if (!it.isRecycled) it.recycle() }
         }
     }
     LaunchedEffect(controller, retry) {
-        bitmap?.let { if (!it.isRecycled) it.recycle() }
         bitmap = null
         generation[0]++
         status = "正在获取二维码"
@@ -127,28 +121,29 @@ internal fun ComposeLoginScreen(
 internal fun ComposeLoginContent(bitmap: Bitmap?, status: String, onBack: () -> Unit,
     onGuest: () -> Unit, onRetry: () -> Unit) {
     val theme = LocalHeyboxTheme.current
+    val failed = status.contains("失败") || status.contains("过期") || status.contains("无法") || status.contains("已取消")
     WatchPage("登录小黑盒", onBack) {
-        WatchCard {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(watchDp(12)),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(watchDp(7)),
-            ) {
-                Text("heybox Lite", color = theme.text, fontSize = watchSp(WatchType.TITLE),
-                    fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
-                Text(status, color = if (status.contains("失败") || status.contains("过期"))
-                    theme.accent else theme.muted, fontSize = watchSp(WatchType.CAPTION), letterSpacing = 0.sp)
+        if (bitmap == null && status == "正在获取二维码") {
+            WatchLoading(label = status)
+        } else {
+            Text(status, color = if (failed) theme.danger else theme.text, textAlign = TextAlign.Center,
+                fontSize = watchSp(WatchType.BODY), lineHeight = watchLineHeight(WatchType.BODY),
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
+            if (!failed && bitmap != null && !bitmap.isRecycled) {
                 ComposeLoginQr(bitmap)
-                Text("请使用小黑盒 App 扫码登录", color = theme.muted, fontSize = watchSp(WatchType.CAPTION), letterSpacing = 0.sp)
-                WatchActionText("重新获取", onRetry)
-                WatchActionText("游客浏览", onGuest)
+                Text("请使用小黑盒 App 扫码登录", color = theme.muted, fontSize = watchSp(WatchType.CAPTION),
+                    lineHeight = watchLineHeight(WatchType.CAPTION), textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth())
             }
         }
+        WatchActionButton("重新获取", onRetry, Modifier.fillMaxWidth(), icon = R.drawable.il_refresh,
+            primary = failed)
+        WatchActionButton("游客浏览", onGuest, Modifier.fillMaxWidth(), icon = R.drawable.il_person)
     }
 }
 
 @Composable
-internal fun ComposeLoginQr(bitmap: Bitmap?) {
+private fun ComposeLoginQr(bitmap: Bitmap) {
     val theme = LocalHeyboxTheme.current
     val config = LocalConfiguration.current
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -158,12 +153,7 @@ internal fun ComposeLoginQr(bitmap: Bitmap?) {
             .background(Color.White, RoundedCornerShape(watchDp(WatchRadius.SMALL)))
             .border(watchDp(1), theme.hairline, RoundedCornerShape(watchDp(WatchRadius.SMALL)))
             .padding(watchDp(7)), contentAlignment = Alignment.Center) {
-            if (bitmap != null && !bitmap.isRecycled) {
-                Image(bitmap.asImageBitmap(), "登录二维码", Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit)
-            } else {
-                Text("二维码", color = Color.DarkGray, fontSize = watchSp(WatchType.SECONDARY))
-            }
+            Image(bitmap.asImageBitmap(), "登录二维码", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         }
     }
 }

@@ -57,8 +57,8 @@ internal fun ComposeMembershipScreen(
     val busy = state.requestInFlight || state.catalogLoading
     WatchPage("\u4f1a\u5458\u670d\u52a1", onBack) {
         if (catalog == null) {
-            WatchEmptyState(if (state.catalogLoading) "\u6b63\u5728\u8bfb\u53d6\u4f1a\u5458\u4fe1\u606f"
-                else "\u4f1a\u5458\u4fe1\u606f\u6682\u4e0d\u53ef\u7528")
+            if (state.catalogLoading) WatchLoading(label = "正在读取会员信息")
+            else WatchEmptyState("会员信息暂不可用", icon = R.drawable.il_crown)
         } else {
             MembershipOverview(catalog)
             if (state.catalogLoading) MembershipNotice("\u6b63\u5728\u66f4\u65b0\u4f1a\u5458\u4fe1\u606f")
@@ -117,28 +117,26 @@ internal fun ComposeMembershipScreen(
 @Composable
 internal fun MembershipOverview(catalog: CheckinBilling.Membership) {
     CheckinPanel {
-        Column(Modifier.padding(watchDp(12)),
+        Column(Modifier.padding(horizontal = watchDp(12), vertical = watchDp(9)),
             verticalArrangement = Arrangement.spacedBy(watchDp(5))) {
             Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(watchDp(8))) {
                 Icon(painterResource(R.drawable.il_crown), "\u4f1a\u5458\u6743\u76ca",
-                    tint = LocalHeyboxTheme.current.text, modifier = Modifier.size(watchDp(WatchIcon.XLARGE)))
+                    tint = LocalHeyboxTheme.current.accent, modifier = Modifier.size(watchDp(WatchIcon.LARGE)))
                 MembershipBodyText(membershipTitle(catalog), Modifier.weight(1f),
                     fontSize = WatchType.BODY, weight = FontWeight.SemiBold)
             }
-            MembershipBodyText(
-                when {
-                    catalog.admin && !catalog.entitled -> "\u6743\u76ca\u6682\u672a\u786e\u8ba4"
-                    !catalog.required && catalog.mode == "free" -> "\u5f53\u524d\u65e0\u9700\u8d2d\u4e70\u4f1a\u5458"
-                    catalog.entitled && catalog.expiresAt.isNotBlank() ->
-                        "\u5230\u671f\u65f6\u95f4 " + membershipDate(catalog.expiresAt)
-                    !catalog.entitled && catalog.expiresAt.isNotBlank() ->
-                        "\u5df2\u5230\u671f " + membershipDate(catalog.expiresAt)
-                    catalog.entitled -> "\u6743\u76ca\u6709\u6548"
-                    else -> "\u6743\u76ca\u5c1a\u672a\u5f00\u901a"
-                },
-                muted = true, fontSize = WatchType.CAPTION,
-            )
+            val details = when {
+                catalog.admin && !catalog.entitled -> "\u6743\u76ca\u6682\u672a\u786e\u8ba4"
+                !catalog.required && catalog.mode == "free" -> "\u5f53\u524d\u65e0\u9700\u8d2d\u4e70\u4f1a\u5458"
+                catalog.entitled && catalog.expiresAt.isNotBlank() ->
+                    "\u5230\u671f\u65f6\u95f4 " + membershipDate(catalog.expiresAt)
+                !catalog.entitled && catalog.expiresAt.isNotBlank() ->
+                    "\u5df2\u5230\u671f " + membershipDate(catalog.expiresAt)
+                catalog.entitled -> "\u6743\u76ca\u6709\u6548"
+                else -> ""
+            }
+            if (details.isNotBlank()) MembershipBodyText(details, muted = true, fontSize = WatchType.CAPTION)
             if (catalog.usesVariableSponsorship()) {
                 MembershipBodyText("\u81ea\u613f\u8d5e\u52a9\uff0c\u4e0d\u5f71\u54cd\u7b7e\u5230\u6743\u76ca",
                     muted = true, fontSize = WatchType.CAPTION)
@@ -166,17 +164,19 @@ private fun MembershipProducts(
         }
     }
     val minimum = maxOf((96 * theme.textScale * density.fontScale).dp,
-        priceWidth + watchDp(20))
+        priceWidth + watchDp(40))
     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
         val columns = if (maxWidth >= minimum * 2 + watchDp(8)) 2 else 1
         Column(verticalArrangement = Arrangement.spacedBy(watchDp(8))) {
             products.chunked(columns).forEach { row ->
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                val paired = row.size > 1
+                Row(Modifier.fillMaxWidth().then(if (paired) Modifier.height(IntrinsicSize.Min) else Modifier),
                     horizontalArrangement = Arrangement.spacedBy(watchDp(8))) {
                     row.forEach { product ->
                         MembershipProduct(product, product.sku == selectedSku,
                             enabled && product.active, { onSelect(product.sku) },
-                            Modifier.weight(1f).fillMaxHeight())
+                            Modifier.weight(1f).then(if (paired) Modifier.fillMaxHeight() else Modifier),
+                            inline = columns == 1)
                     }
                     if (row.size < columns) Spacer(Modifier.weight(1f))
                 }
@@ -192,29 +192,34 @@ private fun MembershipProduct(
     enabled: Boolean,
     onSelect: () -> Unit,
     modifier: Modifier,
+    inline: Boolean,
 ) {
     val theme = LocalHeyboxTheme.current
     val shape = RoundedCornerShape(watchDp(WatchRadius.MEDIUM))
+    val duration = "${product.durationDays} 天"
+    val hasSeparateDuration = product.durationDays > 0 &&
+        !product.name.replace(" ", "").startsWith("${product.durationDays}天")
+    val price = membershipMoney(product.amountCents, product.currency)
     Column(modifier.testTag("membership-product-" + product.sku)
-        .clip(shape).background(if (selected) theme.panelElevated else theme.panel)
+        .clip(shape).background(if (selected) theme.accentSurface else theme.panel)
         .border(BorderStroke(if (selected) 1.dp else 0.5.dp,
             if (selected) theme.accent else theme.hairline), shape)
-        .selectable(selected = selected, enabled = enabled, role = Role.RadioButton,
-            onClick = onSelect)
-        .heightIn(min = watchDp(92)).padding(watchDp(10)),
-        verticalArrangement = Arrangement.spacedBy(watchDp(5))) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            MembershipBodyText(if (product.durationDays > 0) product.durationDays.toString() + " \u5929"
-                else product.name, Modifier.weight(1f), muted = true, fontSize = WatchType.CAPTION)
-            if (selected) {
-                Icon(painterResource(R.drawable.ic_check), "\u5df2\u9009\u62e9",
-                    tint = theme.accent, modifier = Modifier.size(watchDp(16)))
-            } else Spacer(Modifier.size(watchDp(16)))
+        .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
+        .heightIn(min = WatchTouchTarget).padding(watchDp(9)),
+        verticalArrangement = Arrangement.spacedBy(watchDp(4), Alignment.CenterVertically)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(watchDp(5))) {
+            WatchLabelValue(Modifier.weight(1f), stackValue = !inline, title = {
+                MembershipBodyText(product.name, weight = FontWeight.Medium)
+                if (hasSeparateDuration) MembershipBodyText(duration, muted = true, fontSize = WatchType.CAPTION)
+            }, value = {
+                MembershipBodyText(price, fontSize = WatchType.SUBTITLE, weight = FontWeight.SemiBold)
+            })
+            if (selected) Icon(painterResource(R.drawable.ic_check), "已选择",
+                tint = theme.accent, modifier = Modifier.size(watchDp(WatchIcon.SMALL)))
+            else Spacer(Modifier.size(watchDp(WatchIcon.SMALL)))
         }
-        MembershipBodyText(membershipMoney(product.amountCents, product.currency),
-            fontSize = WatchType.SUBTITLE, weight = FontWeight.SemiBold)
-        MembershipBodyText(product.name, fontSize = WatchType.CAPTION)
-        if (!product.active) MembershipBodyText("\u6682\u4e0d\u53ef\u552e", muted = true, fontSize = WatchType.CAPTION)
+        if (!product.active) MembershipBodyText("暂不可售", muted = true, fontSize = WatchType.CAPTION)
     }
 }
 
@@ -229,7 +234,8 @@ internal fun MembershipBodyText(
 ) {
     Text(text, modifier = modifier,
         color = if (muted) LocalHeyboxTheme.current.muted else LocalHeyboxTheme.current.text,
-        fontSize = watchSp(fontSize), fontWeight = weight, letterSpacing = 0.sp, textAlign = textAlign)
+        fontSize = watchSp(fontSize), lineHeight = watchLineHeight(fontSize),
+        fontWeight = weight, letterSpacing = 0.sp, textAlign = textAlign)
 }
 
 @Composable

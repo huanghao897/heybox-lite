@@ -58,11 +58,12 @@ internal fun ComposeSwipeContainer(
         val destinationRoute = target.value ?: return@LaunchedEffect
         val width = host.contentWidthPx().coerceAtLeast(1f)
         val destination = if (commit.value) direction.value * width else 0f
-        val animation = Animatable(offset.value)
-        animation.animateTo(destination, tween(
-            durationMillis = if (Motions.off()) 0 else 220,
-            easing = LinearOutSlowInEasing,
-        )) { offset.value = value }
+        val duration = ComposeSwipePresentation.settleDuration(destination - offset.value, width,
+            services.theme.motionLevel)
+        if (duration == 0) offset.value = destination
+        else Animatable(offset.value).animateTo(destination, tween(duration, easing = LinearOutSlowInEasing)) {
+            offset.value = value
+        }
         if (commit.value && destinationRoute.isNotEmpty()) {
             handoff.value = true
             host.completeComposeSwipe(destinationRoute)

@@ -23,9 +23,7 @@ public final class SplashActivity extends Activity {
             openMain();
             return;
         }
-        int background = session.darkMode()
-                ? android.graphics.Color.rgb(11, 11, 12)
-                : android.graphics.Color.rgb(244, 244, 246);
+        int background = ThemeTokens.pageBackground(session.darkMode());
         getWindow().setBackgroundDrawable(new ColorDrawable(background));
         Compat.colorSystemBars(getWindow(), background);
         startedAt = System.currentTimeMillis();

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -26,10 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.error
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -117,33 +112,11 @@ private fun TaskSettingsInputDialog(
         Text(title, color = theme.text, fontSize = watchSp(WatchType.BODY),
             fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center)
-        BasicTextField(
-            value = draft,
-            onValueChange = onDraftChange,
-            enabled = enabled,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            textStyle = TextStyle(color = theme.text, fontSize = watchSp(WatchType.TITLE),
-                textAlign = TextAlign.Center),
-            cursorBrush = SolidColor(theme.text),
-            modifier = Modifier.fillMaxWidth()
-                .heightIn(min = watchDp(36))
-                .background(theme.panelElevated, RoundedCornerShape(watchDp(WatchRadius.MEDIUM)))
-                .padding(horizontal = watchDp(8), vertical = watchDp(6))
-                .semantics {
-                    contentDescription = label
-                    if (errorMessage.isNotBlank()) error(errorMessage)
-                },
-            decorationBox = { field ->
-                if (draft.isEmpty()) {
-                    Text(hint, color = theme.subtle, fontSize = watchSp(WatchType.TITLE),
-                        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                }
-                field()
-            },
-        )
+        WatchInput(draft, onDraftChange, label, hint = hint, errorMessage = errorMessage,
+            enabled = enabled, keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            textStyle = TextStyle(fontSize = watchSp(WatchType.TITLE), textAlign = TextAlign.Center))
         if (errorMessage.isNotBlank()) {
-            Text(errorMessage, color = theme.muted, fontSize = watchSp(WatchType.CAPTION),
+            Text(errorMessage, color = theme.danger, fontSize = watchSp(WatchType.CAPTION),
                 modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(watchDp(4))) {

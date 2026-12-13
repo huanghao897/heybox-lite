@@ -1,7 +1,10 @@
 package com.ronan.heyboxlite
 
 import android.app.Application
+import android.graphics.Bitmap
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
@@ -11,6 +14,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextReplacement
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -130,12 +134,70 @@ internal class ComposeRoundLayoutPagesUiTest : ComposeRoundLayoutHarness() {
     }
 
     @Test fun squareLeaderboardLetsTheLastNameReachTheReadableArea() = verifyLeaderboard()
+
+    @Test fun editingHistoryReturnsToFirstMatchButEnteringThePageKeepsTheScrollPosition() {
+        val services = layoutServices()
+        val data = ComposeSavedPostsState(List(15) { index ->
+            FeedItem.from(JSONObject().put("linkid", "post-$index").put("title", "Post $index"))
+        }, loaded = true)
+        val query = mutableStateOf("")
+        val list = LazyListState(7)
+        showLayout(services) {
+            ComposeHistoryScreen(data, query.value, { query.value = it }, services, {}, { _, _ -> }, {}, {}, list)
+        }
+        assertEquals(7, list.firstVisibleItemIndex)
+        val input = compose.onNodeWithContentDescription("搜索历史")
+        input.performTextReplacement("Post")
+        compose.runOnIdle { assertEquals(0, list.firstVisibleItemIndex) }
+        input.performTextReplacement("Unmatched")
+        compose.waitForIdle()
+        input.performTextReplacement("Post 13")
+        compose.runOnIdle { assertEquals("post-13", list.layoutInfo.visibleItemsInfo.single().key) }
+    }
+
     @Test @Config(qualifiers = "w192dp-h192dp-round-mdpi")
     fun round192LeaderboardLetsTheLastNameReachTheReadableArea() = verifyLeaderboard()
     @Test @Config(qualifiers = "w227dp-h227dp-round-mdpi")
     fun round227LeaderboardLetsTheLastNameReachTheReadableArea() = verifyLeaderboard()
     @Test @Config(qualifiers = "w192dp-h192dp-mdpi")
     fun forcedRoundLeaderboardKeepsItsLastNameInsideTheCircle() = verifyLeaderboard(forceRound = true)
+
+    @Test fun leaderboardOnlyRequestsVisibleAvatarsAndDisposesOldBindings() {
+        val services = layoutServices()
+        val entries = (1..100).map {
+            CheckinLeaderboard.Entry(it, "User $it", it, "$it d", "U", "avatar-$it")
+        }
+        val state = ComposeCheckinLeaderboardState(data = CheckinLeaderboard.Data(entries, emptyList()))
+        val noImage = androidx.compose.runtime.mutableStateOf(true)
+        val sizes = mutableMapOf<String, Int>()
+        val cancelled = mutableSetOf<String>()
+        val loader = object : ComposeImageLoader {
+            override fun load(sourceUrl: String, targetPx: Int, callback: (Bitmap?) -> Unit) =
+                error("Leaderboard requests must be cancellable")
+            override fun loadCancellable(sourceUrl: String, targetPx: Int, callback: (Bitmap?) -> Unit): () -> Unit {
+                sizes[sourceUrl] = targetPx
+                return { cancelled.add(sourceUrl) }
+            }
+        }
+        showLayout(services) {
+            ComposeCheckinLeaderboardContent(state, {}, {}, noImage.value, loader)
+        }
+        compose.runOnIdle {
+            assertTrue(sizes.isEmpty())
+            noImage.value = false
+        }
+        compose.runOnIdle {
+            assertTrue("Only nearby avatars should be bound", sizes.size in 1..15)
+            assertTrue(sizes.values.all { it in 1..28 })
+            assertTrue("avatar-1" in sizes && "avatar-100" !in sizes)
+        }
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
+            .performScrollToIndex(entries.size)
+        compose.runOnIdle {
+            assertTrue("avatar-1" in cancelled && "avatar-100" in sizes)
+            assertTrue("avatar-51" !in sizes)
+        }
+    }
 
     private fun verifyLeaderboard(forceRound: Boolean = false) {
         val services = layoutServices(forceRound)
@@ -145,6 +207,8 @@ internal class ComposeRoundLayoutPagesUiTest : ComposeRoundLayoutHarness() {
                 data = CheckinLeaderboard.Data(entries, emptyList())), {}, {})
         }
         assertNoTopToolbar()
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
+            .performScrollToIndex(entries.size)
         circleReach("R8")
         assertPaintedLabelInsideDisplay("R8")
         assertPaintedLabelInsideDisplay("8 d")

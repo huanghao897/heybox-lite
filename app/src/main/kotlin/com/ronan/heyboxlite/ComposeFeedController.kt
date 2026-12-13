@@ -10,6 +10,8 @@ import org.json.JSONObject
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
+internal data class ComposeFeedFailure(val reset: Boolean, val message: String)
+
 /**
  * Publishes feed snapshots on the UI thread. Parsing, filtering and page merging
  * run on one worker; requests still use the original Java API and parameters.
@@ -42,7 +44,7 @@ internal class ComposeFeedController(
     val refreshing: MutableState<Boolean> = mutableStateOf(false)
     val loadingMore: MutableState<Boolean> = mutableStateOf(false)
     val noMore: MutableState<Boolean> = mutableStateOf(false)
-    val error: MutableState<String?> = mutableStateOf(null)
+    val error: MutableState<ComposeFeedFailure?> = mutableStateOf(null)
 
     private var cursor = ""
     private var lastPull: Int? = null
@@ -211,7 +213,7 @@ internal class ComposeFeedController(
 
     private fun fail(serial: Int, reset: Boolean, message: String) {
         if (!accept(serial)) return
-        error.value = message
+        error.value = ComposeFeedFailure(reset, message)
         if (reset && items.value.isEmpty()) restoreCache()
         complete(reset)
     }

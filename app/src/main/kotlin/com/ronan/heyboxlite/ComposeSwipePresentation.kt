@@ -18,6 +18,12 @@ internal object ComposeSwipePresentation {
         return if (page != current && isLiveRoute(page)) listOf(current, page!!) else listOf(current)
     }
 
+    fun settleDuration(remainingPx: Float, widthPx: Float, level: Int): Int {
+        val fraction = (kotlin.math.abs(remainingPx) / widthPx.coerceAtLeast(1f)).coerceAtMost(1f)
+        if (fraction == 0f) return 0
+        return watchMotionDuration(level, 72 + (168 * fraction).toInt())
+    }
+
     @JvmStatic
     fun translation(page: String, target: String?, direction: Int, drag: Float, width: Float): Float {
         if (target == null) return 0f

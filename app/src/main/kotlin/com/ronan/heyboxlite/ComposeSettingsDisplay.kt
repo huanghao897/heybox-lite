@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -71,7 +72,7 @@ internal fun ComposeDisplaySettingsScreen(
                 max = SessionStore.MAX_UI_SCALE,
                 step = 1,
                 unit = "%",
-                icon = R.drawable.ic_expand,
+                icon = R.drawable.il_scale,
             ) { value ->
                 session.setUiScale(value)
                 onSettingsChanged()
@@ -83,7 +84,7 @@ internal fun ComposeDisplaySettingsScreen(
                 max = SessionStore.MAX_TEXT_SCALE,
                 step = 1,
                 unit = "%",
-                icon = R.drawable.il_info,
+                icon = R.drawable.il_type,
             ) { value ->
                 session.setTextScale(value)
                 onSettingsChanged()
@@ -95,7 +96,7 @@ internal fun ComposeDisplaySettingsScreen(
                 max = 30,
                 step = 1,
                 unit = "dp",
-                icon = R.drawable.ic_expand,
+                icon = R.drawable.il_horizontal,
             ) { value ->
                 session.setPagePadding(value)
                 onSettingsChanged()
@@ -138,7 +139,7 @@ internal fun ComposeDisplaySettingsScreen(
                 max = 170,
                 step = 1,
                 unit = "%",
-                icon = R.drawable.il_info,
+                icon = R.drawable.il_type,
             ) { value ->
                 session.setBodyTextScale(value)
                 onSettingsChanged()
@@ -150,7 +151,7 @@ internal fun ComposeDisplaySettingsScreen(
                 max = 20,
                 step = 1,
                 unit = "",
-                icon = R.drawable.il_info,
+                icon = R.drawable.il_horizontal,
             ) { value ->
                 session.setBodyLetterSpacing(value)
                 onSettingsChanged()
@@ -162,7 +163,7 @@ internal fun ComposeDisplaySettingsScreen(
                 max = 24,
                 step = 1,
                 unit = "dp",
-                icon = R.drawable.ic_expand,
+                icon = R.drawable.il_vertical,
             ) { value ->
                 session.setBodyParagraphSpacing(value)
                 onSettingsChanged()
@@ -174,7 +175,7 @@ internal fun ComposeDisplaySettingsScreen(
                 max = 180,
                 step = 1,
                 unit = "%",
-                icon = R.drawable.ic_expand,
+                icon = R.drawable.il_vertical,
             ) { value ->
                 session.setBodyLineSpacing(value)
                 onSettingsChanged()
@@ -347,8 +348,15 @@ internal fun ComposeThemeDialog(
     val currentPrimary = ThemePalette.currentPrimary(session)
     val currentSecondary = ThemePalette.currentSecondary(session)
     WatchDialog("颜色主题", onDismiss) {
+        val default = ThemePalette.isDefault(session)
+        WatchRow("默认配色", icon = R.drawable.il_palette, enabled = !default,
+            modifier = Modifier.semantics { selected = default }) {
+            session.setTheme("", "")
+            onSettingsChanged()
+            onDismiss()
+        }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val columns = (maxWidth / watchDp(56)).toInt().coerceIn(1, 3)
+            val columns = (maxWidth / maxOf(watchDp(56), WatchTouchTarget + 4.dp)).toInt().coerceIn(1, 3)
             Column(verticalArrangement = Arrangement.spacedBy(watchDp(5))) {
                 (0 until ThemePalette.count()).chunked(columns).forEach { row ->
                     Row(Modifier.fillMaxWidth(),
@@ -359,7 +367,10 @@ internal fun ComposeThemeDialog(
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.weight(1f)
-                                    .semantics { contentDescription = ThemePalette.name(index) }
+                                    .semantics {
+                                        contentDescription = ThemePalette.name(index)
+                                        this.selected = selected
+                                    }
                                     .clickable {
                                         session.setTheme(
                                             Format.colorHex(ThemePalette.primary(index)),
@@ -390,7 +401,7 @@ internal fun ComposeThemeDialog(
 }
 
 private fun composeThemeCaption(session: SessionStore): String {
-    if (ThemePalette.isDefault(session)) return "黑灰"
+    if (ThemePalette.isDefault(session)) return "默认"
     val index = ThemePalette.indexOf(
         ThemePalette.currentPrimary(session),
         ThemePalette.currentSecondary(session),

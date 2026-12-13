@@ -30,6 +30,7 @@ import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +61,7 @@ internal fun ComposeInlineText(
     prefix: AnnotatedString = AnnotatedString(""),
     suffix: AnnotatedString = AnnotatedString(""),
     letterSpacing: TextUnit = 0.sp,
+    textAlign: TextAlign = TextAlign.Unspecified,
     onOpenLink: ((String) -> Unit)? = null,
 ) {
     var catalogRevision by remember(source, darkMode, emojiCatalog) { mutableIntStateOf(0) }
@@ -162,6 +164,7 @@ internal fun ComposeInlineText(
         modifier = modifier,
         style = TextStyle(color = textColor, fontSize = fontSize, lineHeight = lineHeight,
             fontWeight = fontWeight, fontFamily = FontFamily.SansSerif, letterSpacing = letterSpacing,
+            textAlign = textAlign,
             platformStyle = PlatformTextStyle(includeFontPadding = false)),
         maxLines = maxLines,
         overflow = if (ellipsize == null) TextOverflow.Clip else TextOverflow.Ellipsis,

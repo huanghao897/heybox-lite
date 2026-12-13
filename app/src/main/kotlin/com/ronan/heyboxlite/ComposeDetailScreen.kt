@@ -169,7 +169,7 @@ private fun ComposeDetailRoundPreview() { DetailStaticPreview(true) }
 @Preview(name = "Detail Comments", showBackground = true, widthDp = 240, heightDp = 320)
 @Composable
 private fun ComposeDetailCommentsPreview() {
-    HeyboxComposeTheme(previewTheme(false)) {
+    HeyboxComposeTheme(composePreviewTheme(false)) {
         val theme = LocalHeyboxTheme.current
         Column(Modifier.background(theme.background).padding(14.dp)) {
             Text("评论 2", fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -181,7 +181,7 @@ private fun ComposeDetailCommentsPreview() {
 
 @Composable
 private fun DetailStaticPreview(round: Boolean) {
-    HeyboxComposeTheme(previewTheme(round)) {
+    HeyboxComposeTheme(composePreviewTheme(round)) {
         val item = previewDetailItem()
         val blocks = RichContent.parse("<h2>手表上的游戏日常</h2><p>通勤路上看完一篇长文，图片与评论一起留在正文里。</p>" +
             "<blockquote>把注意力留给内容。</blockquote><p>周末再接着聊。</p>", null)
@@ -189,23 +189,6 @@ private fun DetailStaticPreview(round: Boolean) {
             ComposeMediaSettings(enabled = false), {}, {}, {}, {})
     }
 }
-
-private fun previewTheme(round: Boolean) = ComposeThemeState(
-    dark = true,
-    background = androidx.compose.ui.graphics.Color(0xFF0B0B0C),
-    panel = androidx.compose.ui.graphics.Color(0xFF19191B),
-    panelElevated = androidx.compose.ui.graphics.Color(0xFF202023),
-    text = androidx.compose.ui.graphics.Color(0xFFF5F5F7),
-    muted = androidx.compose.ui.graphics.Color(0xFFA5A5AA),
-    subtle = androidx.compose.ui.graphics.Color(0xFF747479),
-    hairline = androidx.compose.ui.graphics.Color(0xFF2B2B2E),
-    accent = androidx.compose.ui.graphics.Color(0xFFC4C6C9),
-    link = androidx.compose.ui.graphics.Color(0xFF59A9EB),
-    onAccent = androidx.compose.ui.graphics.Color.Black,
-    uiScale = if (round) 0.82f else 1f,
-    textScale = 1f,
-    roundScreen = round,
-)
 
 private fun previewDetailItem(): FeedItem = FeedItem.from(JSONObject().apply {
     put("linkid", "preview-detail")

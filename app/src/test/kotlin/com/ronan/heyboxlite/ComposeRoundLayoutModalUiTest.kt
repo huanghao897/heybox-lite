@@ -88,6 +88,24 @@ internal class ComposeRoundLayoutModalUiTest : ComposeRoundLayoutHarness() {
     }
 
     @Test @Config(qualifiers = "w192dp-h192dp-round-mdpi")
+    fun resettingThePaletteKeepsWatchSizeAndFontPreferences() {
+        val services = layoutServices()
+        val session = services.session
+        session.setUiScale(88)
+        session.setTextScale(118)
+        session.setTheme("#2479B8", "#73B8E6")
+        var changes = 0
+        showLayout(services) { ComposeThemeDialog(services, {}, { changes++ }) }
+        touchReachable("默认配色")
+        compose.runOnIdle {
+            assertEquals(true, ThemePalette.isDefault(session))
+            assertEquals(88, session.configuredUiScale())
+            assertEquals(118, session.configuredTextScale())
+            assertEquals(1, changes)
+        }
+    }
+
+    @Test @Config(qualifiers = "w192dp-h192dp-round-mdpi")
     fun round192ThemeDialogKeepsTheLastSwatchAndLabelReachable() {
         val services = layoutServices()
         var changes = 0

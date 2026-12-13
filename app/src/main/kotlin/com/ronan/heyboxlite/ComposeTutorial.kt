@@ -81,8 +81,10 @@ internal fun ComposeTutorialDialog(
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag("tutorial-viewport"), contentAlignment = Alignment.Center) {
             val watchViewport = theme.roundScreen || (maxWidth <= 400.dp && maxHeight <= 400.dp)
+            val titleSize = if (watchViewport) WatchType.SUBTITLE else WatchType.TITLE
+            val bodySize = if (watchViewport) WatchType.SECONDARY else WatchType.SUBTITLE
             val frame = if (watchViewport) Modifier.fillMaxSize().background(theme.background)
-                else Modifier.widthIn(max = minOf(420.dp, (maxWidth - 32.dp).coerceAtLeast(1.dp)))
+                else Modifier.widthIn(max = minOf(360.dp, (maxWidth - 32.dp).coerceAtLeast(1.dp)))
                     .fillMaxWidth().heightIn(max = (maxHeight - 32.dp).coerceAtLeast(1.dp))
                     .clip(RoundedCornerShape(watchDp(WatchRadius.LARGE))).background(theme.panel)
             val side = if (theme.roundScreen) maxWidth * 0.13f else 16.dp
@@ -94,11 +96,11 @@ internal fun ComposeTutorialDialog(
                 .testTag("tutorial-frame"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = headerInset), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center) {
-                    Icon(painterResource(step.icon), null, tint = theme.muted, modifier = Modifier.size(watchDp(16)))
+                    Icon(painterResource(step.icon), null, tint = theme.accent, modifier = Modifier.size(watchDp(WatchIcon.MEDIUM)))
                     Spacer(Modifier.size(6.dp))
                     Text("使用教程 · ${index + 1}/${steps.size}", color = theme.muted,
-                        fontSize = watchSp(WatchType.CAPTION), textAlign = TextAlign.Center,
-                        modifier = Modifier.testTag("tutorial-progress"))
+                        fontSize = watchSp(WatchType.CAPTION), lineHeight = watchLineHeight(WatchType.CAPTION),
+                        textAlign = TextAlign.Center, modifier = Modifier.testTag("tutorial-progress"))
                 }
                 key(index) {
                     val scroll = rememberScrollState()
@@ -111,12 +113,13 @@ internal fun ComposeTutorialDialog(
                     }
                     Column(Modifier.weight(1f, fill = watchViewport).fillMaxWidth().testTag("tutorial-content")
                         .verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(step.title, color = theme.text, fontSize = watchSp(WatchType.SUBTITLE),
+                        Text(step.title, color = theme.text, fontSize = watchSp(titleSize),
+                            lineHeight = watchLineHeight(titleSize),
                             fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().testTag("tutorial-step-title"))
                         Spacer(Modifier.height(7.dp))
-                        Text(step.body, color = theme.muted, fontSize = watchSp(WatchType.SECONDARY),
-                            lineHeight = watchLineHeight(WatchType.SECONDARY),
+                        Text(step.body, color = theme.muted, fontSize = watchSp(bodySize),
+                            lineHeight = watchLineHeight(bodySize),
                             modifier = Modifier.fillMaxWidth().testTag("tutorial-step-body"))
                     }
                 }

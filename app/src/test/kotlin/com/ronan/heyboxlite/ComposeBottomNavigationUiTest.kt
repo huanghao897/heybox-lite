@@ -101,7 +101,7 @@ class ComposeBottomNavigationUiTest {
         compose.waitForIdle()
         val metrics = activity.resources.displayMetrics
         val scale = session.uiScale() / 100f
-        val expected = ResponsiveDock.fromScreen(metrics.widthPixels, metrics.heightPixels, true, scale)
+        val expected = ResponsiveDock.forDisplay(metrics, true, scale)
         assertTrue(navigation.view.width < originalWidth)
         assertEquals(expected.width, navigation.view.width)
         assertEquals(expected.height, navigation.view.height)
@@ -147,7 +147,7 @@ class ComposeBottomNavigationUiTest {
         val height = Math.round(heightDp * density)
         assertEquals(width, root.width)
         assertEquals(height, root.height)
-        val expected = ResponsiveDock.fromScreen(width, height, round, session.uiScale() / 100f)
+        val expected = ResponsiveDock.forDisplay(activity.resources.displayMetrics, round, session.uiScale() / 100f)
         val frame = bounds(root, dock)
         assertEquals(expected.width, frame.width())
         assertEquals(expected.height, frame.height())
@@ -177,6 +177,8 @@ class ComposeBottomNavigationUiTest {
             val target = dockTarget(root, dock, key)
             assertTrue(target.width() > expected.iconSize)
             assertTrue(target.height() > expected.iconSize)
+            assertTrue("Each tab needs a 36dp touch target independent of icon scale",
+                target.width() >= 36 * density - 1 && target.height() >= 36 * density - 1)
             if (previous != null) assertFalse("Navigation targets cannot overlap",
                 Rect.intersects(previous, target))
             previous = target

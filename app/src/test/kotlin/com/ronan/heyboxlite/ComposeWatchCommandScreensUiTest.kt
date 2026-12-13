@@ -5,7 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -21,7 +20,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
-import kotlin.math.roundToInt
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -109,7 +107,7 @@ internal class ComposeWatchCommandScreensUiTest : ComposeWatchActionButtonTestHa
         assertFits(label)
         assertSurface(enabled, palette, true, "send-enabled")
         val fieldLabel = if (email) "6 \u4f4d\u90ae\u7bb1\u9a8c\u8bc1\u7801" else "+86 \u624b\u673a\u53f7"
-        assertCodeControlsSeparated(fieldLabel, label, stacked, palette)
+        assertCodeControlsSeparated(fieldLabel, label, stacked)
         reach(fieldLabel)
         assertFits(fieldLabel)
         val layouts = mutableListOf<TextLayoutResult>()
@@ -127,7 +125,7 @@ internal class ComposeWatchCommandScreensUiTest : ComposeWatchActionButtonTestHa
         val disabled = reach(retryLabel).assertIsNotEnabled()
         assertFits(retryLabel)
         assertSurface(disabled, palette, false, "send-countdown-disabled")
-        assertCodeControlsSeparated(fieldLabel, retryLabel, stacked, palette)
+        assertCodeControlsSeparated(fieldLabel, retryLabel, stacked)
         val previous = state.value
         val ownerState = owner.uiState
         disabled.performClick().performTouchInput { click() }
@@ -142,16 +140,14 @@ internal class ComposeWatchCommandScreensUiTest : ComposeWatchActionButtonTestHa
         return compose.onNodeWithTag("checkin-field-$label", useUnmergedTree = true)
     }
 
-    private fun assertCodeControlsSeparated(fieldLabel: String, actionLabel: String, stacked: Boolean,
-                                           theme: ComposeThemeState) {
-        // BasicTextField exposes its editable area, inside the painted field's padding.
-        val editable = bounds(codeField(fieldLabel))
-        val density = compose.activity.resources.displayMetrics.density
-        val horizontalPadding = (10 * theme.uiScale * density).roundToInt()
-        val verticalPadding = (9 * theme.uiScale * density).roundToInt()
-        val input = Rect(editable.left - horizontalPadding, editable.top - verticalPadding,
-            editable.right + horizontalPadding, editable.bottom + verticalPadding)
+    private fun assertCodeControlsSeparated(fieldLabel: String, actionLabel: String, stacked: Boolean) {
+        // Decoration now lives within the editable target; measure both bounds instead of assuming padding.
+        val input = bounds(codeField(fieldLabel))
+        val editable = bounds(text(fieldLabel, unmerged = true))
         val action = bounds(text(actionLabel))
+        assertTrue("Input must contain the hint: $input / $editable",
+            editable.left >= input.left && editable.right <= input.right)
+        assertTrue("Input must remain tappable: $input", input.height >= WatchTouchTarget.value)
         val horizontal = input.right <= action.left || action.right <= input.left
         val vertical = input.bottom <= action.top || action.bottom <= input.top
         assertTrue("Send button must leave useful input width: $editable", editable.width >= 35)

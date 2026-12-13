@@ -44,7 +44,7 @@ internal fun ComposeFeedText(
             color = color,
             fontSize = fontSize,
             lineHeight = lineHeight,
-            fontWeight = if (fontWeight.weight >= FontWeight.Medium.weight) FontWeight.Medium else FontWeight.Normal,
+            fontWeight = fontWeight,
             letterSpacing = 0.sp,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,

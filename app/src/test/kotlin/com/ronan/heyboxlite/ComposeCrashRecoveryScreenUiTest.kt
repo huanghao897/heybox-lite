@@ -50,6 +50,23 @@ class ComposeCrashRecoveryScreenUiTest {
 
     @Test fun squareLongStackDoesNotDisplaceAnyAction() = checkActions()
 
+    @Test @Config(qualifiers = "w192dp-h192dp-round-mdpi")
+    fun compactReportCanRevealAndHideTheStackWithoutMovingRecoveryControls() {
+        show()
+        val stack = compose.onNodeWithTag("crash-stack")
+        val details = compose.onNodeWithTag("crash-details")
+        val actions = compose.onNodeWithTag("crash-actions")
+        val bounds = actions.fetchSemanticsNode().boundsInRoot
+        stack.assertDoesNotExist()
+        details.performTouchInput { click(center) }
+        stack.assertExists()
+        assertEquals(bounds, actions.fetchSemanticsNode().boundsInRoot)
+        details.performTouchInput { click(center) }
+        stack.assertDoesNotExist()
+        ui.touch("crash-save")
+        compose.runOnIdle { assertEquals(1, saves) }
+    }
+
     @Test @Config(qualifiers = "w320dp-h320dp-mdpi")
     fun square320LargeTextKeepsEveryActionFullyVisible() = checkActions(large = true)
 

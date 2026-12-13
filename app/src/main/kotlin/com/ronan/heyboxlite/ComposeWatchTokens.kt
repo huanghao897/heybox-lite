@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.sp
 
 /**
  * The watch type scale. Every interface label uses one of these steps, scaled
- * once by textScale; nothing renders below [CAPTION]. Article bodies follow the
+ * once by textScale. [CAPTION] is the smallest role before scaling. Article bodies follow the
  * reader's own settings instead (see ComposeReadingStyle).
  */
 internal object WatchType {
@@ -38,11 +38,11 @@ internal object WatchType {
 /** Corner radii before uiScale. Pills and avatars use a 50% shape instead. */
 internal object WatchRadius {
     /** Thumbnails, badges and tiles. */
-    const val SMALL = 6
+    const val SMALL = 5
     /** Rows, inputs and inner panels. */
-    const val MEDIUM = 10
-    /** Cards and dialogs. */
-    const val LARGE = 16
+    const val MEDIUM = 8
+    /** Grouped surfaces and dialogs. */
+    const val LARGE = 12
 }
 
 /** Icon sizes before uiScale. */

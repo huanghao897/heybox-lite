@@ -73,17 +73,17 @@ internal fun ComposeImageViewer(
     val exit = remember { Animatable(1f) }
     var ready by remember { mutableStateOf(preview != null) }
     var width by remember { mutableStateOf(0) }
-    val duration = if (motion == MotionLevel.OFF) 0 else 200
+    val duration = watchMotionDuration(motion, 200)
     LaunchedEffect(ready, selection.closing) {
         if (ready && !selection.closing) {
             withFrameNanos { }
             onSourceVisibility(false)
-            enter.animateTo(1f, tween(duration))
+            if (duration == 0) enter.snapTo(1f) else enter.animateTo(1f, tween(duration))
         }
     }
     LaunchedEffect(selection.closing) {
         if (selection.closing) {
-            exit.animateTo(0f, tween(duration))
+            if (duration == 0) exit.snapTo(0f) else exit.animateTo(0f, tween(duration))
             onSourceVisibility(true)
             onFinish()
         }

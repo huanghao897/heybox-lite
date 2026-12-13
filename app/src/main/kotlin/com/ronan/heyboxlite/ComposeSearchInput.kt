@@ -2,6 +2,9 @@ package com.ronan.heyboxlite
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -17,9 +20,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,24 +54,28 @@ internal fun ComposeLeadingSearchInput(query: String, placeholder: String, onQue
     }
 }
 
+internal const val WATCH_SEARCH_LABEL = "搜索帖子、作者或关键词"
+
+@Composable
+internal fun FeedToolbar(theme: ComposeThemeState, onSearch: () -> Unit) {
+    WatchSearchBar(theme, focused = false, onClick = onSearch) { compact ->
+        SearchHint(WATCH_SEARCH_LABEL, compact, theme)
+    }
+}
+
 @Composable
 internal fun ComposeSearchInput(query: String, placeholder: String, onQueryChange: (String) -> Unit) {
     val theme = LocalHeyboxTheme.current
-    val shape = RoundedCornerShape(watchDp(WatchRadius.MEDIUM))
-    Row(Modifier.fillMaxWidth().heightIn(min = watchTouchDp(36)).clip(shape)
-        .background(theme.panel.copy(alpha = if (theme.dark) 0.86f else 0.72f))
-        .border(watchDp(1), theme.hairline, shape).padding(horizontal = watchDp(8)),
-        verticalAlignment = Alignment.CenterVertically) {
-        Icon(androidx.compose.ui.res.painterResource(R.drawable.il_search),
-            null, tint = theme.muted, modifier = Modifier.size(watchDp(WatchIcon.MEDIUM)))
-        Spacer(Modifier.width(watchDp(6)))
+    var focused by remember { mutableStateOf(false) }
+    WatchSearchBar(theme, focused) { compact ->
         BasicTextField(value = query, onValueChange = onQueryChange, singleLine = true,
-            textStyle = TextStyle(color = theme.text, fontSize = watchSp(WatchType.SECONDARY)),
-            modifier = Modifier.weight(1f).semantics { contentDescription = placeholder },
+            textStyle = TextStyle(color = theme.text, fontSize = watchSp(WatchType.BODY)),
+            cursorBrush = SolidColor(theme.accent),
+            modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused }
+                .semantics { contentDescription = placeholder },
             decorationBox = { field ->
                 Box(contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text(placeholder, color = theme.muted,
-                        fontSize = watchSp(WatchType.SECONDARY), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (query.isEmpty()) SearchHint(placeholder, compact, theme)
                     field()
                 }
             })
@@ -70,4 +85,37 @@ internal fun ComposeSearchInput(query: String, placeholder: String, onQueryChang
                 tint = theme.muted, modifier = Modifier.size(watchDp(WatchIcon.SMALL)))
         }
     }
+}
+
+@Composable
+private fun WatchSearchBar(
+    theme: ComposeThemeState,
+    focused: Boolean,
+    onClick: (() -> Unit)? = null,
+    content: @Composable RowScope.(Boolean) -> Unit,
+) {
+    val shape = RoundedCornerShape(50)
+    val action = if (onClick == null) Modifier else
+        Modifier.clickable(role = Role.Button, onClick = onClick)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 176.dp * (theme.textScale * LocalDensity.current.fontScale)
+        Row(Modifier.fillMaxWidth().heightIn(min = watchTouchDp(36)).clip(shape)
+            .background(theme.panel).border(1.dp, if (focused) theme.accent else theme.hairline, shape)
+            .then(action).padding(start = watchDp(11), end = watchDp(7)),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (onClick != null && theme.roundScreen) Arrangement.Center else Arrangement.Start) {
+            Icon(androidx.compose.ui.res.painterResource(R.drawable.il_search),
+                if (onClick == null) null else "搜索", tint = if (focused) theme.accent else theme.muted,
+                modifier = Modifier.size(watchDp(WatchIcon.LARGE)))
+            Spacer(Modifier.width(watchDp(6)))
+            content(compact)
+        }
+    }
+}
+
+@Composable
+private fun SearchHint(label: String, compact: Boolean, theme: ComposeThemeState) {
+    Text(if (compact && label == WATCH_SEARCH_LABEL) "搜索帖子或作者" else label,
+        color = theme.muted, fontSize = watchSp(WatchType.SECONDARY),
+        lineHeight = watchLineHeight(WatchType.SECONDARY), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

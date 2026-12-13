@@ -17,13 +17,15 @@ internal fun composeCommentLayout(
     textScale: Float,
     systemFontScale: Float,
 ): ComposeCommentLayout {
-    val compact = width < 180.dp * textScale * systemFontScale
     val avatarSize = 26.dp * uiScale
     val avatarGap = 6.dp * uiScale
+    // Leave room for a readable name and badges after reserving the avatar and like target.
+    val compact = width < avatarSize + avatarGap + WatchTouchTarget + 82.dp * textScale * systemFontScale
+    val flushBody = roundScreen || width < 180.dp * textScale * systemFontScale
     return ComposeCommentLayout(
         compactHeader = compact,
         avatarSize = avatarSize,
         avatarGap = avatarGap,
-        bodyInset = if (roundScreen || compact) 0.dp else avatarSize + avatarGap,
+        bodyInset = if (flushBody) 0.dp else avatarSize + avatarGap,
     )
 }

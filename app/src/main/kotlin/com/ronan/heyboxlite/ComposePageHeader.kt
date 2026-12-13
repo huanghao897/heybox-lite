@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -27,18 +28,22 @@ import androidx.compose.ui.unit.sp
 internal fun ComposePageHeader(title: String, onBack: (() -> Unit)?) {
     val theme = LocalHeyboxTheme.current
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("watch-page-header")) {
-        val horizontal = watchHeaderHorizontal(maxWidth, theme)
-        val top = watchHeaderTop(maxWidth, theme)
+        val compact = theme.roundScreen && onBack == null
+        val top = if (compact) maxWidth * .065f else watchHeaderTop(maxWidth, theme)
+        val horizontal = if (compact) watchChordInset(maxWidth, top) + 2.dp else watchHeaderHorizontal(maxWidth, theme)
+        val titleSize = if (compact) WatchType.BODY else WatchType.TITLE
         Row(Modifier.fillMaxWidth().padding(start = horizontal, end = horizontal,
             top = top, bottom = watchDp(2)), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) {
-                IconButton(onClick = onBack, modifier = Modifier.size(watchDp(28).coerceAtLeast(28.dp))) {
+                IconButton(onClick = onBack, modifier = Modifier.size(WatchTouchTarget)) {
                     Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_arrow_back),
                         "返回", tint = theme.text, modifier = Modifier.size(watchDp(WatchIcon.LARGE)))
                 }
-            } else Spacer(Modifier.size(watchDp(5)))
+            } else if (!theme.roundScreen) Spacer(Modifier.size(watchDp(5)))
             Text(title, modifier = Modifier.weight(1f), color = theme.text,
-                fontSize = watchSp(WatchType.TITLE), fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
+                fontSize = watchSp(titleSize), fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
+                lineHeight = watchLineHeight(titleSize),
+                textAlign = if (compact) TextAlign.Center else TextAlign.Start,
                 maxLines = if (theme.roundScreen) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -48,14 +53,18 @@ internal fun ComposePageHeader(title: String, onBack: (() -> Unit)?) {
 @Composable
 internal fun watchListEndPadding(withBottomNavigation: Boolean = false): Dp {
     val theme = LocalHeyboxTheme.current
-    // Scrolling content stops at the lower chord; the rest is the arc and the dock.
+    // Only the end of the list needs clearance. The viewport extends behind the floating dock.
     val base = if (theme.roundScreen)
         (LocalConfiguration.current.screenHeightDp * (1f - WATCH_BOTTOM_RATIO)).dp
         else watchDp(14)
     if (!withBottomNavigation) return base
+    return maxOf(base, watchDockDepth() + watchDp(8))
+}
+
+@Composable
+private fun watchDockDepth(): Dp {
+    val theme = LocalHeyboxTheme.current
     val metrics = LocalContext.current.resources.displayMetrics
-    val dock = ResponsiveDock.fromScreen(metrics.widthPixels, metrics.heightPixels,
-        theme.roundScreen, theme.uiScale)
-    val dockSpace = with(LocalDensity.current) { (dock.height + dock.marginBottom).toDp() } + watchDp(8)
-    return maxOf(base, dockSpace)
+    val dock = ResponsiveDock.forDisplay(metrics, theme.roundScreen, theme.uiScale)
+    return with(LocalDensity.current) { (dock.height + dock.marginBottom).toDp() }
 }

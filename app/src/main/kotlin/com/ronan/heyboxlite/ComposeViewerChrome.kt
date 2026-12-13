@@ -1,5 +1,7 @@
 package com.ronan.heyboxlite
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -166,11 +169,15 @@ private fun ViewerAction(modifier: Modifier, surface: Modifier, action: () -> Un
                          content: @Composable () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val theme = LocalHeyboxTheme.current
+    val scale by animateFloatAsState(if (pressed && theme.motionLevel != MotionLevel.OFF) .93f else 1f,
+        tween(theme.duration(if (pressed) 70 else 130)), label = "viewer-action-press")
     // Only paint the inner surface; the surrounding space still accepts taps.
     Box(modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled,
         role = Role.Button, onClickLabel = label, onClick = action),
         contentAlignment = Alignment.Center) {
-        Box(surface.background(Color.Black.copy(alpha = opacity + if (pressed) .14f else 0f), CircleShape)
+        Box(surface.graphicsLayer { scaleX = scale; scaleY = scale }
+            .background(Color.Black.copy(alpha = opacity + if (pressed) .14f else 0f), CircleShape)
             .border(Dp.Hairline, Color.White.copy(alpha = if (pressed) .38f else .20f), CircleShape),
             contentAlignment = Alignment.Center) { content() }
     }
