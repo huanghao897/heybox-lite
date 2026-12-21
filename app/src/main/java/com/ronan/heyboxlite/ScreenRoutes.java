@@ -15,6 +15,7 @@ final class ScreenRoutes {
     static {
         Map<String, String> parents = new HashMap<>();
         parents.put("search", "feed");
+        parents.put("reading_day", "reading_stats");
         parents.put("reading_stats", "reading_center");
         parents.put("reading_center", "profile");
         parents.put("leaderboard", "profile");

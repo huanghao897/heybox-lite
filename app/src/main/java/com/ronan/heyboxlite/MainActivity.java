@@ -165,7 +165,7 @@ public final class MainActivity extends ComponentActivity implements BackSwipeFr
                 this.checkinCenterPage.refresh();
             }
         });
-        this.readingTimeTracker = new ReadingTimeTracker(this);
+        this.readingTimeTracker = new ReadingTimeTracker(this, this.session);
         OfficialEmojiFallback.load(this);
         ImageLoader.init(this);
         ImageLoader.setLogger(this.localCache::log);
@@ -955,8 +955,7 @@ public final class MainActivity extends ComponentActivity implements BackSwipeFr
     }
 
     String readingEntrySummary() {
-        ReadingTimeTracker.Stats stats = this.readingTimeTracker.stats();
-        return "今天 " + Format.readingDuration(stats.todayMs()) + " · " + stats.todayCount + " 篇";
+        return this.readingTimeTracker.todaySummary();
     }
 
     void showReadingStats() {

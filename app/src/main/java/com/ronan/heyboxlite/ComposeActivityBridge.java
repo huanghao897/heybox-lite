@@ -11,6 +11,7 @@ final class ComposeActivityBridge implements ComposeAppCallbacks {
     private final MainActivity activity;
     private final ComposeCommentRequests commentRequests;
     private ComposeDetailRuntime composeDetail;
+    private int readingRequest;
 
     ComposeActivityBridge(MainActivity activity) {
         this.activity = activity;
@@ -89,11 +90,20 @@ final class ComposeActivityBridge implements ComposeAppCallbacks {
         ReadingStatsPage page = new ReadingStatsPage(activity, activity.themeTokens,
                 activity.usesRoundLayout(), activity.session.uiScale() / 100.0f,
                 activity.session.textScale() / 100.0f);
-        android.widget.ScrollView scroll = page.build(activity.readingTimeTracker.stats(),
-                activity.settingsTopCard(activity.getString(R.string.title_reading_time)),
-                activity.pageHorizontalPadding(), activity.subpageTopPadding());
-        activity.retainedPages.put("reading_stats", scroll);
-        activity.transitionTo(scroll);
+        int token = ++readingRequest;
+        android.os.AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> {
+            ReadingTimeTracker.Stats snapshot = activity.readingTimeTracker.stats();
+            activity.runOnUiThread(() -> {
+                if (token != readingRequest || activity.isFinishing() || activity.isDestroyed()
+                        || !"reading_stats".equals(activity.screen)
+                        || !snapshot.account.equals(activity.session.userId())) return;
+                android.widget.ScrollView scroll = page.build(snapshot,
+                        activity.settingsTopCard(activity.getString(R.string.title_reading_time)),
+                        activity.pageHorizontalPadding(), activity.subpageTopPadding());
+                activity.retainedPages.put("reading_stats", scroll);
+                activity.transitionTo(scroll);
+            });
+        });
     }
 
     boolean openComposeDetail(FeedItem item) {

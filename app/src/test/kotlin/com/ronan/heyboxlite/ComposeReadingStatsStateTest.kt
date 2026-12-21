@@ -177,14 +177,14 @@ class ComposeReadingStatsStateTest {
     }
 
     @Test
-    fun onlyTheFirstFiveCommunitiesAreDisplayed() {
+    fun onlyTheFirstThreeCommunitiesAreDisplayed() {
         val topics = (1..7).map { ReadingStatsTopicInput("Topic $it", 800L - it * 100L) }
         val state = state(topics = topics)
 
-        assertEquals(5, state.topics.size)
-        assertEquals(topics.take(5).map { it.name }, state.topics.map { it.name })
+        assertEquals(3, state.topics.size)
+        assertEquals(topics.take(3).map { it.name }, state.topics.map { it.name })
         assertEquals(1f, state.topics.first().fraction, 0f)
-        assertEquals(3f / 7f, state.topics.last().fraction, 0.00001f)
+        assertEquals(5f / 7f, state.topics.last().fraction, 0.00001f)
     }
 
     @Test

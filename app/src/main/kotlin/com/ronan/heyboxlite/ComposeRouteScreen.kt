@@ -172,7 +172,7 @@ private fun ComposeRouteContent(
             onReadingStats = { host.navigate("reading_stats") },
             onWatchLater = { host.navigate("watch_later") },
             onHistory = { host.navigate("reading_history") },
-            onBack = { host.handleBack() },
+            onRetry = host.readingCenter::open,
         )
         "favorites" -> {
             val actionRevision by host.feedRevision
@@ -232,8 +232,13 @@ private fun ComposeRouteContent(
                 actionRevision = actionRevision,
             )
         }
-        "reading_stats" -> ComposeReadingStatsScreen(
-            services = services,
+        "reading_stats", "reading_day" -> ComposeReadingStatsScreen(
+            controller = host.readingCenter,
+            browsing = routeKey == "reading_day",
+            onBrowse = {
+                host.readingCenter.browse(0)
+                host.navigate("reading_day")
+            },
             onBack = { host.handleBack() },
         )
         "leaderboard" -> ComposeCheckinLeaderboardScreen(

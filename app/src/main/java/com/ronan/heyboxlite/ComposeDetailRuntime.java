@@ -137,7 +137,8 @@ final class ComposeDetailRuntime implements AutoCloseable {
     }
 
     private void resumeReading(FeedItem item) {
-        if (activity.activityResumed && activity.readingTimeTracker != null) {
+        if (activity.activityResumed && "detail".equals(activity.screen)
+                && activity.composeDetailContext() != null && activity.readingTimeTracker != null) {
             activity.readingTimeTracker.start(item.article, item.id);
             activity.readingTimeTracker.tagTopic(item.topicName);
         }

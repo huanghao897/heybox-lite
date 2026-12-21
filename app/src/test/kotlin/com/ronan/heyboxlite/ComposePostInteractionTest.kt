@@ -183,7 +183,7 @@ class ComposePostInteractionTest {
             val library = post("post")
             f.host.saved.favorites.state.value = ComposeSavedPostsState(listOf(library))
             val recent = post("post")
-            f.host.readingCenter.state.value = ComposeReadingCenterState(recent, 0, 0, "")
+            f.host.readingCenter.state.value = readingCenterFixture(recent, 0)
             val offline = post("post")
             f.host.saved.watchLater.state.value = ComposeWatchLaterState(listOf(ComposeOfflineEntry(offline, 0, 0)))
             Snapshot.sendApplyNotifications()

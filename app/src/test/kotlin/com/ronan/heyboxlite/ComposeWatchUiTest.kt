@@ -68,7 +68,7 @@ class ComposeWatchUiTest {
         compose.setContent {
             HeyboxComposeTheme(services.theme) {
                 Box(Modifier.fillMaxSize()) {
-                    ComposeReadingCenterScreen(ComposeReadingCenterState(post, 12, 400, "今天 5 分钟", true),
+                    ComposeReadingCenterScreen(readingCenterFixture(post, 12),
                         false, services, {}, {}, {}, { opened = true }, {})
                 }
             }
@@ -86,7 +86,7 @@ class ComposeWatchUiTest {
             lastDx * lastDx + lastDy * lastDy < (radius - 8f) * (radius - 8f))
         compose.onNodeWithContentDescription("返回").assertDoesNotExist()
         compose.onNodeWithTag("watch-page-header").assertDoesNotExist()
-        compose.onNodeWithText("阅读中心").assertDoesNotExist()
+        compose.onNodeWithText("阅读中心").assertExists()
         val bitmap = compose.runOnIdle {
             val view = compose.activity.window.decorView
             android.graphics.Bitmap.createBitmap(view.width, view.height,

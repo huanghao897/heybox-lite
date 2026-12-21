@@ -202,6 +202,7 @@ internal class ComposeNavigationState {
             "profile", "search" -> "feed"
             "favorites", "leaderboard" -> "profile"
             "favorite_folder" -> "favorites"
+            "reading_day" -> "reading_stats"
             "watch_later", "reading_history", "reading_stats" -> "reading_center"
             "login" -> "profile"
             "user_space" -> contentHistory.lastOrNull()?.route ?: userSpaceReturnRoute.value.ifBlank { "profile" }

@@ -82,6 +82,24 @@ class MainActivityReadingLifecycleTest {
         }
     }
 
+    @Test fun screenOffStopsEvenALateForegroundRenderUntilTheDisplayReturns() {
+        Fixture().use { f ->
+            f.openCompose(loaded = true)
+            f.lifecycle.onResume()
+            advance(1)
+            f.activity.sendBroadcast(android.content.Intent(android.content.Intent.ACTION_SCREEN_OFF))
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            f.reading.start(true, "compose-post")
+            advance(5)
+            assertEquals(1000L, f.reading.stats().totalMs())
+            f.activity.sendBroadcast(android.content.Intent(android.content.Intent.ACTION_SCREEN_ON))
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            advance(2)
+            f.lifecycle.onPause()
+            assertEquals(3000L, f.reading.stats().totalMs())
+        }
+    }
+
     @Test fun aSavedDetailDoesNotKeepTimingOnAnotherRoute() {
         Fixture().use { f ->
             f.openCompose(loaded = true)

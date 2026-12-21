@@ -2,23 +2,22 @@ package com.ronan.heyboxlite;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.SystemClock;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.TimeZone;
 
-/**
- * 阅读时长统计：只在详情页计时。
- * 维度：今日/累计的文章与帖子构成、近 14 天逐日时长、看帖篇数、按社区（话题）累计。
- * 同一帖子重复进入不重复计篇数；话题在详情数据返回后通过 {@link #tagTopic} 补记。
- */
+/** One foreground detail session. Only persisted positive dates consume space. */
 final class ReadingTimeTracker {
     private static final String PREFS = "heybox_reading_time";
+    private static final String OWNER = "original_owner";
+    private static final String SINCE = "recording_since";
     private static final String DAY = "day";
     private static final String TODAY_ARTICLE = "today_article_ms";
     private static final String TODAY_POST = "today_post_ms";
@@ -28,129 +27,178 @@ final class ReadingTimeTracker {
     private static final String TOTAL_COUNT = "total_count";
     private static final String DAY_MS_PREFIX = "day_ms_";
     private static final String TOPIC_MS_PREFIX = "topic_ms_";
-    private static final int DAY_KEEP = 14;
-    private static final int TOPIC_KEEP = 30;
+    private static final String LAST_LINK = "last_link";
+    private static final String LAST_READ = "last_read";
 
-    private final SharedPreferences prefs;
+    interface WallClock { long now(); }
+
+    private final WallClock wall;
+    private final Context app;
+    private final SessionStore session;
+    private SharedPreferences prefs;
+    private String owner;
+    private boolean interactive = true;
     private boolean active;
     private boolean article;
     private long startedAt;
+    private long startedWall;
+    private TimeZone startedZone;
     private String currentLink = "";
     private String currentTopic = "";
     private String lastCountedLink = "";
 
     ReadingTimeTracker(Context context) {
-        prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        resetTodayIfNeeded();
+        this(context, null);
     }
 
-    void start(boolean isArticle, String linkId) {
+    ReadingTimeTracker(Context context, SessionStore session) {
+        this(context, session, System::currentTimeMillis);
+    }
+
+    ReadingTimeTracker(Context context, SessionStore session, WallClock wall) {
+        this.wall = wall;
+        this.app = context.getApplicationContext();
+        this.session = session;
+        selectAccount();
+    }
+
+    // Leave the original device ledger in place. Never copy its totals or last post
+    // to another login. A session already in progress belongs to its original owner.
+    private void selectAccount() {
+        String id = session == null ? "" : session.userId();
+        if (id.equals(owner)) return;
+        pause();
+        SharedPreferences legacy = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        synchronized (legacy) {
+            if (!legacy.contains(OWNER)) legacy.edit().putString(OWNER, id).apply();
+            prefs = id.equals(legacy.getString(OWNER, null)) ? legacy
+                    : app.getSharedPreferences(PREFS + "_" + Uri.encode(id), Context.MODE_PRIVATE);
+        }
+        owner = id;
+        lastCountedLink = "";
+        if (!prefs.contains(SINCE)) {
+            String today = ReadingCalendar.stamp(ReadingCalendar.local(wall.now(), TimeZone.getDefault()));
+            String first = prefs.getString(DAY, today);
+            prefs.edit().putString(SINCE, first.compareTo(today) > 0 ? today : first).apply();
+        }
+    }
+
+    synchronized void setInteractive(boolean value) {
+        interactive = value;
+        if (!value) pause();
+    }
+
+    synchronized void start(boolean isArticle, String linkId) {
+        if (!interactive) return;
+        selectAccount();
         String id = linkId == null ? "" : linkId;
         if (active && article == isArticle && id.equals(currentLink)) return;
         pause();
-        resetTodayIfNeeded();
+        startedAt = SystemClock.elapsedRealtime();
+        startedWall = wall.now();
+        startedZone = TimeZone.getDefault();
+        String today = ReadingCalendar.stamp(ReadingCalendar.local(startedWall, startedZone));
+        SharedPreferences.Editor edit = prefs.edit();
+        boolean changed = resetDay(edit, today);
         if (!id.isEmpty() && !id.equals(lastCountedLink)) {
             lastCountedLink = id;
-            prefs.edit()
-                    .putInt(TODAY_COUNT, prefs.getInt(TODAY_COUNT, 0) + 1)
-                    .putInt(TOTAL_COUNT, prefs.getInt(TOTAL_COUNT, 0) + 1)
-                    .apply();
+            edit.putInt(TODAY_COUNT, (changed ? 0 : prefs.getInt(TODAY_COUNT, 0)) + 1)
+                    .putInt(TOTAL_COUNT, prefs.getInt(TOTAL_COUNT, 0) + 1);
         }
+        edit.apply();
         active = true;
         article = isArticle;
         currentLink = id;
         currentTopic = "";
-        startedAt = SystemClock.elapsedRealtime();
     }
 
-    /** 详情接口返回话题后补记；当前这段阅读时长会计入该社区。 */
-    void tagTopic(String topicName) {
-        if (topicName == null || topicName.isEmpty()) return;
-        currentTopic = topicName;
+    synchronized void tagTopic(String name) {
+        if (active && name != null && !name.isEmpty()) currentTopic = name;
     }
 
-    void pause() {
-        if (!active) return;
-        long elapsed = Math.max(0L, SystemClock.elapsedRealtime() - startedAt);
+    private long elapsed() {
+        return active ? Math.max(0L, SystemClock.elapsedRealtime() - startedAt) : 0L;
+    }
+
+    synchronized void pause() {
+        long duration = elapsed();
         active = false;
-        if (elapsed == 0L) return;
-        resetTodayIfNeeded();
+        if (duration == 0L) return;
+        String today = ReadingCalendar.stamp(ReadingCalendar.local(wall.now(), TimeZone.getDefault()));
+        SharedPreferences.Editor edit = prefs.edit();
+        boolean changed = resetDay(edit, today);
         String todayKey = article ? TODAY_ARTICLE : TODAY_POST;
         String totalKey = article ? TOTAL_ARTICLE : TOTAL_POST;
-        String dayKey = DAY_MS_PREFIX + dayStamp(0);
-        SharedPreferences.Editor edit = prefs.edit()
-                .putLong(todayKey, prefs.getLong(todayKey, 0L) + elapsed)
-                .putLong(totalKey, prefs.getLong(totalKey, 0L) + elapsed)
-                .putLong(dayKey, prefs.getLong(dayKey, 0L) + elapsed);
+        for (Map.Entry<String, Long> part : ReadingCalendar.split(startedWall, duration, startedZone).entrySet()) {
+            String key = DAY_MS_PREFIX + part.getKey();
+            edit.putLong(key, plus(prefs.getLong(key, 0L), part.getValue()));
+            if (part.getKey().equals(today)) {
+                edit.putLong(todayKey, plus(changed ? 0L : prefs.getLong(todayKey, 0L), part.getValue()));
+            }
+        }
+        edit.putLong(totalKey, plus(prefs.getLong(totalKey, 0L), duration));
+        if (!currentLink.isEmpty()) {
+            edit.putString(LAST_LINK, currentLink).putLong(LAST_READ, wall.now());
+        }
         if (!currentTopic.isEmpty()) {
-            String topicKey = TOPIC_MS_PREFIX + currentTopic;
-            edit.putLong(topicKey, prefs.getLong(topicKey, 0L) + elapsed);
+            String key = TOPIC_MS_PREFIX + currentTopic;
+            edit.putLong(key, plus(prefs.getLong(key, 0L), duration));
         }
         edit.apply();
     }
 
+    private boolean resetDay(SharedPreferences.Editor edit, String today) {
+        if (today.equals(prefs.getString(DAY, ""))) return false;
+        edit.putString(DAY, today).putLong(TODAY_ARTICLE, 0L).putLong(TODAY_POST, 0L).putInt(TODAY_COUNT, 0);
+        lastCountedLink = "";
+        return true;
+    }
+
+    // Presence and the native summary don't need the calendar or the topic ranking.
+    synchronized long totalMs() {
+        selectAccount();
+        return plus(plus(prefs.getLong(TOTAL_ARTICLE, 0L), prefs.getLong(TOTAL_POST, 0L)), elapsed());
+    }
+
+    synchronized String todaySummary() {
+        selectAccount();
+        String date = ReadingCalendar.stamp(ReadingCalendar.local(wall.now(), TimeZone.getDefault()));
+        long ms = prefs.getLong(DAY_MS_PREFIX + date, 0L);
+        int count = date.equals(prefs.getString(DAY, "")) ? prefs.getInt(TODAY_COUNT, 0) : 0;
+        return "今天 " + Format.readingDuration(ms) + " · " + count + " 篇";
+    }
+
+    /** Take one atomic snapshot. Sort and aggregate on the caller's worker, outside the lock. */
     Stats stats() {
-        resetTodayIfNeeded();
-        long live = active ? Math.max(0L, SystemClock.elapsedRealtime() - startedAt) : 0L;
-        long liveArticle = active && article ? live : 0L;
-        long livePost = active && !article ? live : 0L;
-        long[] weekMs = new long[7];
-        for (int i = 0; i < 7; i++) {
-            weekMs[i] = prefs.getLong(DAY_MS_PREFIX + dayStamp(i - 6), 0L);
+        final Map<String, ?> data;
+        final long now;
+        final TimeZone zone;
+        final long live;
+        final boolean liveArticle;
+        final String topic;
+        final Map<String, Long> parts;
+        final String account;
+        synchronized (this) {
+            selectAccount();
+            now = wall.now();
+            zone = TimeZone.getDefault();
+            live = elapsed();
+            liveArticle = article;
+            topic = currentTopic;
+            parts = live == 0 ? Collections.emptyMap() : ReadingCalendar.split(startedWall, live, startedZone);
+            data = prefs.getAll();
+            account = owner;
         }
-        weekMs[6] += live;
-        List<TopicStat> topics = new ArrayList<>();
-        for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
-            if (!entry.getKey().startsWith(TOPIC_MS_PREFIX)) continue;
-            Object raw = entry.getValue();
-            long value = raw instanceof Long ? (Long) raw : 0L;
-            String name = entry.getKey().substring(TOPIC_MS_PREFIX.length());
-            if (active && name.equals(currentTopic)) value += live;
-            if (value > 0L && !name.isEmpty()) topics.add(new TopicStat(name, value));
-        }
-        Collections.sort(topics, (a, b) -> Long.compare(b.ms, a.ms));
-        return new Stats(
-                prefs.getLong(TODAY_ARTICLE, 0L) + liveArticle,
-                prefs.getLong(TODAY_POST, 0L) + livePost,
-                prefs.getLong(TOTAL_ARTICLE, 0L) + liveArticle,
-                prefs.getLong(TOTAL_POST, 0L) + livePost,
-                prefs.getInt(TODAY_COUNT, 0),
-                prefs.getInt(TOTAL_COUNT, 0),
-                weekMs, topics);
+        return new Stats(data, account, now, zone, parts, live, liveArticle, topic);
     }
 
-    private String dayStamp(int offsetDays) {
-        Calendar calendar = Calendar.getInstance();
-        calendar.add(Calendar.DAY_OF_YEAR, offsetDays);
-        return new SimpleDateFormat("yyyyMMdd", Locale.US).format(calendar.getTime());
+    private static long plus(long a, long b) {
+        return a + Math.min(Long.MAX_VALUE - a, b);
     }
 
-    private void resetTodayIfNeeded() {
-        String today = dayStamp(0);
-        if (today.equals(prefs.getString(DAY, ""))) return;
-        SharedPreferences.Editor edit = prefs.edit()
-                .putString(DAY, today)
-                .putLong(TODAY_ARTICLE, 0L)
-                .putLong(TODAY_POST, 0L)
-                .putInt(TODAY_COUNT, 0);
-        String oldest = dayStamp(-(DAY_KEEP - 1));
-        List<TopicStat> topicEntries = new ArrayList<>();
-        for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
-            String key = entry.getKey();
-            if (key.startsWith(DAY_MS_PREFIX)) {
-                if (key.substring(DAY_MS_PREFIX.length()).compareTo(oldest) < 0) edit.remove(key);
-            } else if (key.startsWith(TOPIC_MS_PREFIX)) {
-                Object raw = entry.getValue();
-                topicEntries.add(new TopicStat(key, raw instanceof Long ? (Long) raw : 0L));
-            }
-        }
-        if (topicEntries.size() > TOPIC_KEEP) {
-            Collections.sort(topicEntries, (a, b) -> Long.compare(b.ms, a.ms));
-            for (int i = TOPIC_KEEP; i < topicEntries.size(); i++) {
-                edit.remove(topicEntries.get(i).name);
-            }
-        }
-        edit.apply();
+    private static long number(Map<String, ?> data, String key) {
+        Object raw = data.get(key);
+        return raw instanceof Number ? Math.max(0L, ((Number) raw).longValue()) : 0L;
     }
 
     static final class TopicStat {
@@ -164,40 +212,68 @@ final class ReadingTimeTracker {
     }
 
     static final class Stats {
-        final long todayArticleMs;
-        final long todayPostMs;
+        final String account;
+        final String lastLink;
+        final long lastRead;
+        final boolean originalLedger;
+        final long now;
+        final TimeZone zone;
+        final String since;
+        final Map<String, Long> days = new HashMap<>();
         final long totalArticleMs;
         final long totalPostMs;
         final int todayCount;
         final int totalCount;
-        /** 近 7 天逐日时长，最后一项是今天。 */
-        final long[] weekMs;
-        /** 按社区累计，时长降序。 */
-        final List<TopicStat> topics;
+        final long[] weekMs = new long[7];
+        final List<TopicStat> topics = new ArrayList<>();
 
-        Stats(long todayArticleMs, long todayPostMs, long totalArticleMs, long totalPostMs,
-              int todayCount, int totalCount, long[] weekMs, List<TopicStat> topics) {
-            this.todayArticleMs = todayArticleMs;
-            this.todayPostMs = todayPostMs;
-            this.totalArticleMs = totalArticleMs;
-            this.totalPostMs = totalPostMs;
-            this.todayCount = todayCount;
-            this.totalCount = totalCount;
-            this.weekMs = weekMs;
-            this.topics = topics;
+        Stats(Map<String, ?> data, String account, long now, TimeZone zone, Map<String, Long> liveDays,
+              long live, boolean article, String currentTopic) {
+            this.account = account;
+            this.now = now;
+            this.zone = zone;
+            originalLedger = data.containsKey(OWNER);
+            lastLink = data.containsKey(LAST_LINK) ? (String) data.get(LAST_LINK) : "";
+            lastRead = number(data, LAST_READ);
+            Calendar date = ReadingCalendar.local(now, zone);
+            String today = ReadingCalendar.stamp(date);
+            String first = (String) data.get(SINCE);
+            if (first == null || first.length() != 8 || first.compareTo(today) > 0) first = today;
+            totalArticleMs = plus(number(data, TOTAL_ARTICLE), article ? live : 0L);
+            totalPostMs = plus(number(data, TOTAL_POST), article ? 0L : live);
+            totalCount = (int) number(data, TOTAL_COUNT);
+            todayCount = today.equals(data.get(DAY)) ? (int) number(data, TODAY_COUNT) : 0;
+            for (String key : data.keySet()) {
+                if (key.startsWith(DAY_MS_PREFIX)) {
+                    String stamp = key.substring(DAY_MS_PREFIX.length());
+                    if (stamp.length() != 8 || stamp.compareTo(today) > 0) continue;
+                    days.put(stamp, number(data, key));
+                    if (stamp.compareTo(first) < 0) first = stamp;
+                } else if (key.startsWith(TOPIC_MS_PREFIX)) {
+                    String name = key.substring(TOPIC_MS_PREFIX.length());
+                    long ms = plus(number(data, key), name.equals(currentTopic) ? live : 0L);
+                    if (!name.isEmpty() && ms > 0L) topics.add(new TopicStat(name, ms));
+                }
+            }
+            if (live > 0 && !currentTopic.isEmpty() && !data.containsKey(TOPIC_MS_PREFIX + currentTopic)) {
+                topics.add(new TopicStat(currentTopic, live));
+            }
+            Collections.sort(topics, (a, b) -> a.ms == b.ms ? a.name.compareTo(b.name) : Long.compare(b.ms, a.ms));
+            for (Map.Entry<String, Long> entry : liveDays.entrySet()) {
+                days.put(entry.getKey(), plus(number(days, entry.getKey()), entry.getValue()));
+            }
+            since = first;
+            for (int i = 6; i >= 0; i--) {
+                weekMs[i] = number(days, ReadingCalendar.stamp(date));
+                date.add(Calendar.DAY_OF_MONTH, -1);
+            }
         }
 
-        long todayMs() {
-            return todayArticleMs + todayPostMs;
-        }
-
-        long totalMs() {
-            return totalArticleMs + totalPostMs;
-        }
-
+        long todayMs() { return weekMs[6]; }
+        long totalMs() { return plus(totalArticleMs, totalPostMs); }
         long weekTotalMs() {
             long sum = 0L;
-            for (long value : weekMs) sum += value;
+            for (long value : weekMs) sum = plus(sum, value);
             return sum;
         }
     }

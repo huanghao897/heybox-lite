@@ -1,5 +1,7 @@
 package com.ronan.heyboxlite
 
+import androidx.compose.ui.test.assertIsDisplayed
+
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.compose.foundation.lazy.LazyListState
@@ -39,12 +41,12 @@ internal class ComposeRoundLayoutPagesUiTest : ComposeRoundLayoutHarness() {
         var historyClicks = 0
         showLayout(services) {
             ComposeReadingCenterScreen(
-                ComposeReadingCenterState(post, 3, 0, "5 min", true), false, services,
+                readingCenterFixture(post, 3), false, services,
                 {}, {}, {}, { historyClicks++ }, {},
             )
         }
         assertNoTopToolbar()
-        text("\u9605\u8bfb\u4e2d\u5fc3").assertDoesNotExist()
+        text("阅读中心").assertIsDisplayed()
         touchReachable("\u5386\u53f2\u8bb0\u5f55")
         compose.runOnIdle { assertEquals(1, historyClicks) }
     }

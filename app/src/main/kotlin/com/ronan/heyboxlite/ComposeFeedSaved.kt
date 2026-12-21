@@ -38,21 +38,6 @@ internal data class ComposeFavoriteFolder(val id: String, val name: String, val 
     }
 }
 
-internal data class ComposeReadingCenterState(
-    val recent: FeedItem?,
-    val watchLaterCount: Int,
-    val offlineBytes: Long,
-    val readingSummary: String,
-    val hasSavedPosition: Boolean = false,
-) {
-    companion object {
-        fun from(snapshot: ReadingCenterLoader.Snapshot, summary: String,
-                 hasSavedPosition: Boolean = false) = ComposeReadingCenterState(
-            snapshot.recent, snapshot.watchLaterCount, snapshot.offlineBytes, summary, hasSavedPosition,
-        )
-    }
-}
-
 @Composable
 internal fun ObserveSavedRotary(listState: LazyListState, services: ComposeServices) {
     val rotary = services.theme.rotaryRequest

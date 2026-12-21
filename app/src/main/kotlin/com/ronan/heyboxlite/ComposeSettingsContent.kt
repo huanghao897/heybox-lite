@@ -32,6 +32,8 @@ internal fun ComposeContentCacheScreen(
     var backSwipe by remember { mutableStateOf(session.shellBackSwipe()) }
     var homeSwipe by remember { mutableStateOf(session.homeSwipeExit()) }
     var confirmExit by remember { mutableStateOf(session.confirmExitOnBack()) }
+    var goal by remember { mutableStateOf(session.readingGoalMinutes()) }
+    val goals = readingGoalOptions
     var rememberScroll by remember { mutableStateOf(session.rememberDetailScroll()) }
     var doubleTapReply by remember { mutableStateOf(session.doubleTapCommentReply()) }
     var playGif by remember { mutableStateOf(session.playGif()) }
@@ -112,6 +114,16 @@ internal fun ComposeContentCacheScreen(
         }
         WatchSectionTitle("阅读与评论")
         WatchCard {
+            ComposeSettingChoice(
+                title = "每日阅读目标",
+                options = goals.map { if (it == 0) "关闭" else "$it 分钟" },
+                selected = goals.indexOf(goal),
+                icon = R.drawable.il_clock,
+            ) { index ->
+                goal = goals[index]
+                session.setReadingGoalMinutes(goal)
+                changed()
+            }
             WatchSwitchRow("记住帖子阅读位置", rememberScroll, R.drawable.il_reading) { value ->
                 rememberScroll = value
                 session.setRememberDetailScroll(value)

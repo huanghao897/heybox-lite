@@ -56,19 +56,7 @@ internal class ComposeAppHost(
     internal val profile = ComposeProfileController(servicesState.value)
     internal val search = ComposeSearchController(session, api, cache, handler)
     internal val saved = ComposeSavedController(servicesState.value)
-    private val readingLoader = ReadingCenterLoader(activity, cache)
-    internal val readingCenter = ComposeReadingCenterController(
-        loadSnapshot = readingLoader::load,
-        mapSnapshot = { snapshot ->
-            val current = servicesState.value
-            val stats = current.reading.stats()
-            ComposeReadingCenterState.from(snapshot,
-                "${Format.readingDuration(stats.todayMs())} · 累计 ${Format.readingDuration(stats.totalMs())}",
-                snapshot.recent != null && (current.cache.scroll(snapshot.recent.id) > 0 ||
-                    ComposeDetailPosition.restore(current.activity, current.session.userId(), snapshot.recent.id).hasProgress))
-        },
-        closeLoader = readingLoader::close,
-    )
+    internal val readingCenter = ComposeReadingCenterController(servicesState.value)
     private val transitionSnapshots = TransitionSnapshotStore()
     internal val callbacks = callbacks
     internal val detailComments = ComposeCommentActions(navigation, session, callbacks, toast::show)
@@ -254,6 +242,7 @@ internal class ComposeAppHost(
         val currentAccount = session.userId()
         val currentGeneration = session.sessionGeneration()
         if (currentAccount != accountId || currentGeneration != sessionGeneration) {
+            readingCenter.invalidate()
             interactions?.invalidateSession()
             interactionBinding?.retainUserSpaces(emptySet())
             detailComments.dismiss()
@@ -275,6 +264,10 @@ internal class ComposeAppHost(
     fun scrollRotary(distance: Int): Boolean {
         if (!mounted || distance == 0) return false
         if (tutorials.topic != null) return tutorials.scrollRotary(distance)
+        if (isRoute("reading_day")) {
+            if (surfaceActive.value) readingCenter.browse(readingCenter.daysAgo + if (distance > 0) 1 else -1)
+            return true
+        }
         if (navigation.route.value in setOf("feed", "detail")) {
             if (surfaceActive.value) {
                 (if (navigation.route.value == "feed") feedRotaryInput else detailRotaryInput).offer(distance)
@@ -322,6 +315,11 @@ internal class ComposeAppHost(
         view.disposeComposition()
     }
 
+    fun refreshReadingIfVisible() {
+        if (mounted && surfaceActive.value && (isRoute("reading_center") ||
+                isRoute("reading_stats") || isRoute("reading_day"))) readingCenter.open()
+    }
+
     private fun prepareSavedRoute(route: String) {
         when (route.substringBefore('?')) {
             "favorites" -> saved.openFavorites()
@@ -329,6 +327,7 @@ internal class ComposeAppHost(
             "watch_later" -> saved.watchLater.refresh()
             "reading_history" -> saved.openHistory()
             "reading_center" -> readingCenter.open()
+            "reading_stats", "reading_day" -> if (readingCenter.state.value == null) readingCenter.open()
         }
     }
 
@@ -368,7 +367,8 @@ internal class ComposeAppHost(
         if (!services.session.rememberDetailScroll()) return
         val detail = navigation.detail.value ?: return
         val scroll = listState("detail")
-        val position = ComposeDetailPosition.from(scroll)
+        if (detail.loading || detail.error.isNotBlank() || scroll.layoutInfo.visibleItemsInfo.isEmpty()) return
+        val position = ComposeDetailPosition.from(scroll, detail)
         ComposeDetailPosition.save(services.activity, services.session.userId(), detail.item.id, position)
     }
 

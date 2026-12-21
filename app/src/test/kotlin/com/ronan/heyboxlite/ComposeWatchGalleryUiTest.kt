@@ -216,8 +216,7 @@ internal class ComposeWatchGalleryUiTest : ComposeRoundLayoutHarness() {
                 onOpenImage = {}, onOpenVideo = {}, onCommentAction = {})
             "profile" -> ComposeProfileScreen(services, ComposeProfileState(true, "12345678", "夜航星",
                 hasProfile = true, follows = 26, fans = 124, likes = 520)) {}
-            "reading" -> ComposeReadingCenterScreen(ComposeReadingCenterState(posts.first(), 5, 0,
-                "今天 18 分钟", true), false, services, {}, {}, {}, {}, {})
+            "reading" -> ComposeReadingCenterScreen(remember { readingCenterFixture(posts.first()) }, false, services, {}, {}, {}, {}, {})
             "favorites" -> ComposeFavoritesScreen(ComposeSavedPostsState(posts), listOf(
                 ComposeFavoriteFolder("a", "游戏攻略", 12), ComposeFavoriteFolder("b", "独立游戏", 5),
                 ComposeFavoriteFolder("c", "装备与外设", 7)), ComposeFavoriteTab.FOLDERS, false, "",

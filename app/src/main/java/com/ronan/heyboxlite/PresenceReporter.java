@@ -86,7 +86,7 @@ final class PresenceReporter {
         try {
             JSONObject body = new JSONObject();
             if (readingTime != null) {
-                body.put("readingTimeSeconds", readingTime.stats().totalMs() / 1000L);
+                body.put("readingTimeSeconds", readingTime.totalMs() / 1000L);
             }
             if (session != null) {
                 body.put("deviceId", session.presenceDeviceIdentifier());
