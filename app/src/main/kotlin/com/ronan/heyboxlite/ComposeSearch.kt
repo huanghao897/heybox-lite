@@ -1,12 +1,11 @@
 package com.ronan.heyboxlite
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,12 +13,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun ComposeSearchScreen(
@@ -44,56 +43,55 @@ internal fun ComposeSearchScreen(
         LaunchedEffect(rotary?.serial) {
             if (rotary != null) listState.scrollBy(rotary.distance.toFloat())
         }
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize().background(services.theme.background),
-        ) {
-            val horizontal = feedHorizontalPadding(maxWidth, services.theme)
+        val theme = services.theme
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val horizontal = feedHorizontalPadding(maxWidth, theme)
             if (observeLoadMore) {
                 ObserveFeedLoadMore(listState, items.size, loading, noMore || error.isNotBlank(), onLoadMore)
             }
-            Column(modifier = Modifier.fillMaxSize().testTag("search-page-content")) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = horizontal)) {
-                    ComposeLeadingSearchInput(query, WATCH_SEARCH_LABEL, onQueryChange)
-                }
-                when {
-                    query.isBlank() && history.isNotEmpty() -> Box(
-                        Modifier.weight(1f).padding(horizontal = horizontal),
-                    ) {
-                        ComposeSearchHistory(history, onQueryChange, onClearHistory, listState)
+            Scaffold(
+                modifier = Modifier.testTag("search-page-content"),
+                containerColor = theme.background,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                topBar = {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = horizontal)) {
+                        ComposeLeadingSearchInput(query, WATCH_SEARCH_LABEL, onQueryChange)
                     }
-                    loading && items.isEmpty() -> FeedLoading(services.theme)
+                },
+            ) { insets ->
+                // Reserve the measured field and round-screen inset in the content, not the viewport.
+                val listModifier = Modifier.fillMaxSize().padding(horizontal = horizontal)
+                val resultPadding = PaddingValues(
+                    top = insets.calculateTopPadding() + watchDp(8),
+                    bottom = watchListEndPadding(),
+                )
+                when {
+                    query.isBlank() && history.isNotEmpty() -> ComposeSearchHistory(
+                        history, onQueryChange, onClearHistory, listState,
+                        modifier = listModifier, topPadding = insets.calculateTopPadding(),
+                    )
+                    loading && items.isEmpty() -> WatchLoading(Modifier.padding(insets), fill = true)
                     error.isNotBlank() && items.isEmpty() -> LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = horizontal),
+                        modifier = listModifier,
                         verticalArrangement = Arrangement.Center,
-                        contentPadding = PaddingValues(
-                            top = (8 * services.theme.uiScale).dp,
-                            bottom = watchListEndPadding(),
-                        ),
+                        contentPadding = resultPadding,
                     ) {
-                        item {
-                            WatchErrorState(error, onRetry,
-                                theme = services.theme)
-                        }
+                        item { WatchErrorState(error, onRetry) }
                     }
                     items.isEmpty() && query.isNotBlank() && !noMore -> WatchEmptyState(
                         "暂时没找到相关帖子", action = "继续查找", onAction = onLoadMore,
-                        fill = true, theme = services.theme,
+                        modifier = Modifier.padding(insets), fill = true,
                     )
                     items.isEmpty() -> WatchEmptyState(
                         if (query.isBlank()) "输入关键词开始搜索" else "没有找到相关帖子",
-                        fill = true, theme = services.theme,
+                        modifier = Modifier.padding(insets), fill = true,
                     )
                     else -> LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = horizontal),
-                        contentPadding = PaddingValues(
-                            top = (8 * services.theme.uiScale).dp,
-                            bottom = watchListEndPadding(),
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(
-                            (7 * services.theme.uiScale).dp,
-                        ),
+                        modifier = listModifier,
+                        contentPadding = resultPadding,
+                        verticalArrangement = Arrangement.spacedBy(watchDp(7)),
                     ) {
                         itemsIndexed(
                             items = items,
@@ -101,7 +99,7 @@ internal fun ComposeSearchScreen(
                         ) { _, item ->
                             ComposeFeedCard(
                                 item = item,
-                                theme = services.theme,
+                                theme = theme,
                                 noImage = services.session.noImage(),
                                 onOpen = onOpen,
                                 onAction = null,
@@ -110,8 +108,8 @@ internal fun ComposeSearchScreen(
                             )
                         }
                         item {
-                            if (error.isNotBlank()) WatchErrorState(error, onRetry, theme = services.theme)
-                            else FeedFooter(loading, noMore, services.theme, onLoadMore)
+                            if (error.isNotBlank()) WatchErrorState(error, onRetry)
+                            else FeedFooter(loading, noMore, theme, onLoadMore)
                         }
                     }
                 }

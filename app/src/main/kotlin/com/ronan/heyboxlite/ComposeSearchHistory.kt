@@ -23,6 +23,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 
 @Composable
 internal fun ComposeSearchHistory(
@@ -30,10 +31,12 @@ internal fun ComposeSearchHistory(
     onSelect: (String) -> Unit,
     onClear: () -> Unit,
     listState: LazyListState,
+    modifier: Modifier,
+    topPadding: Dp,
 ) {
     val theme = LocalHeyboxTheme.current
-    LazyColumn(state = listState, modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(bottom = watchListEndPadding()),
+    LazyColumn(state = listState, modifier = modifier,
+        contentPadding = PaddingValues(top = topPadding, bottom = watchListEndPadding()),
         verticalArrangement = Arrangement.spacedBy(watchDp(2))) {
         item(key = "search-history-header") {
             Row(Modifier.fillMaxWidth().padding(start = watchDp(6), top = watchDp(3)),

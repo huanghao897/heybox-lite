@@ -4,10 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -29,9 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -55,6 +55,7 @@ internal fun ComposeLeadingSearchInput(query: String, placeholder: String, onQue
 }
 
 internal const val WATCH_SEARCH_LABEL = "搜索帖子、作者或关键词"
+private val SearchShape = RoundedCornerShape(50)
 
 @Composable
 internal fun FeedToolbar(theme: ComposeThemeState, onSearch: () -> Unit) {
@@ -67,24 +68,27 @@ internal fun FeedToolbar(theme: ComposeThemeState, onSearch: () -> Unit) {
 internal fun ComposeSearchInput(query: String, placeholder: String, onQueryChange: (String) -> Unit) {
     val theme = LocalHeyboxTheme.current
     var focused by remember { mutableStateOf(false) }
-    WatchSearchBar(theme, focused) { compact ->
-        BasicTextField(value = query, onValueChange = onQueryChange, singleLine = true,
-            textStyle = TextStyle(color = theme.text, fontSize = watchSp(WatchType.BODY)),
-            cursorBrush = SolidColor(theme.accent),
-            modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused }
-                .semantics { contentDescription = placeholder },
-            decorationBox = { field ->
-                Box(contentAlignment = Alignment.CenterStart) {
+    // The whole pill takes focus, including its icon. Only taps outside it reach the list.
+    BasicTextField(
+        value = query, onValueChange = onQueryChange, singleLine = true,
+        textStyle = TextStyle(color = theme.text, fontSize = watchSp(WatchType.BODY)),
+        cursorBrush = SolidColor(theme.accent),
+        modifier = Modifier.fillMaxWidth().clip(SearchShape).onFocusChanged { focused = it.isFocused }
+            .semantics { contentDescription = placeholder },
+        decorationBox = { field ->
+            WatchSearchBar(theme, focused) { compact ->
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) SearchHint(placeholder, compact, theme)
                     field()
                 }
-            })
-        if (query.isNotEmpty()) IconButton(onClick = { onQueryChange("") },
-            modifier = Modifier.size(WatchTouchTarget)) {
-            Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_close), "清除",
-                tint = theme.muted, modifier = Modifier.size(watchDp(WatchIcon.SMALL)))
-        }
-    }
+                if (query.isNotEmpty()) IconButton(onClick = { onQueryChange("") },
+                    modifier = Modifier.size(WatchTouchTarget)) {
+                    Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_close), "清除",
+                        tint = theme.muted, modifier = Modifier.size(watchDp(WatchIcon.SMALL)))
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -94,13 +98,12 @@ private fun WatchSearchBar(
     onClick: (() -> Unit)? = null,
     content: @Composable RowScope.(Boolean) -> Unit,
 ) {
-    val shape = RoundedCornerShape(50)
     val action = if (onClick == null) Modifier else
-        Modifier.clickable(role = Role.Button, onClick = onClick)
+        Modifier.clip(SearchShape).clickable(role = Role.Button, onClick = onClick)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 176.dp * (theme.textScale * LocalDensity.current.fontScale)
-        Row(Modifier.fillMaxWidth().heightIn(min = watchTouchDp(36)).clip(shape)
-            .background(theme.panel).border(1.dp, if (focused) theme.accent else theme.hairline, shape)
+        Row(Modifier.fillMaxWidth().heightIn(min = watchTouchDp(36))
+            .background(theme.panel, SearchShape).border(1.dp, if (focused) theme.accent else theme.hairline, SearchShape)
             .then(action).padding(start = watchDp(11), end = watchDp(7)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (onClick != null && theme.roundScreen) Arrangement.Center else Arrangement.Start) {
